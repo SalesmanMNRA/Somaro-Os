@@ -66,11 +66,23 @@ jobs:
           mkdir -p profile/airootfs/opt/somaro-repo
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
-          # remove files provided by somaro-calamares package to avoid pacman conflicts
+          # remove files provided by SoMaro packages to avoid pacman conflicts
           rm -rf profile/airootfs/etc/calamares
-          rm -f profile/airootfs/usr/local/bin/somaro-installed-initramfs
-          rm -f profile/airootfs/usr/local/bin/somaro-live-cleanup
-          rm -f profile/airootfs/usr/local/bin/somaro-postinstall
+          rm -rf profile/airootfs/etc/skel
+          rm -rf profile/airootfs/etc/xdg
+          rm -rf profile/airootfs/etc/gtk-3.0
+          rm -rf profile/airootfs/etc/gtk-4.0
+          rm -f profile/airootfs/usr/local/bin/somaro-*
+          rm -rf profile/airootfs/usr/lib/somaro
+          rm -f profile/airootfs/usr/share/applications/somaro-*.desktop
+          rm -f profile/airootfs/usr/share/wayland-sessions/somaro.desktop
+          rm -rf profile/airootfs/usr/share/somaro
+          rm -rf profile/airootfs/usr/share/wallpapers/somaro
+          rm -rf profile/airootfs/usr/share/fonts/vazirmatn
+          rm -rf profile/airootfs/usr/share/plymouth/themes/somaro
+          rm -rf profile/airootfs/usr/share/sddm/themes/somaro
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Dark
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Light
 
       - name: Build ISO
         run: |
