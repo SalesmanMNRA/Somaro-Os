@@ -26,11 +26,11 @@ jobs:
       - name: Install build tools
         run: |
           set -eux
-          pacman -Sy --noconfirm
-          pacman -S --noconfirm --needed \
+          pacman -Sy --noconfirm >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet \
             base-devel archiso squashfs-tools libisoburn git python python-pillow \
             zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
-            ttf-montserrat ttf-jetbrains-mono ttf-dejavu
+            ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
 
       - name: Prepare assets
         run: |
