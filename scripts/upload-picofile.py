@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+import base64, os, sys, time, urllib.request
+
+UPLOAD_URL = "https://www.picofile.com/uploads"
+CHUNK = 1024 * 1024
+
+
+def b64(s):
+    return base64.b64encode(s.encode()).decode()
+
+
+def upload(path):
+    size = os.path.getsize(path)
+    name = os.path.basename(path)
+    req = urllib.request.Request(UPLOAD_URL, method="POST", data=b"")
+    req.add_header("Tus-Resumable", "1.0.0")
+    req.add_header("Upload-Length", str(size))
+    req.add_header("Upload-Metadata", "filename %s,filetype %s" % (b64(name), b64("application/zip")))
+    req.add_header("Content-Length", "0")
+    req.add_header("Origin", "https://www.picofile.com")
+    with urllib.request.urlopen(req) as r:
+        loc = r.headers.get("Location")
+    if not loc:
+        raise RuntimeError("no Location header from picofile")
+    if loc.startswith("/"):
+        loc = "https://www.picofile.com" + loc
+    offset = 0
+    slug = None
+    with open(path, "rb") as f:
+        while offset < size:
+            data = f.read(CHUNK)
+            req = urllib.request.Request(loc, method="PATCH", data=data)
+            req.add_header("Tus-Resumable", "1.0.0")
+            req.add_header("Upload-Offset", str(offset))
+            req.add_header("Content-Type", "application/octet-stream")
+            req.add_header("Content-Length", str(len(data)))
+            with urllib.request.urlopen(req) as r:
+                new_offset = r.headers.get("Upload-Offset")
+                offset = int(new_offset) if new_offset else offset + len(data)
+                if r.headers.get("Storage-Slug"):
+                    slug = r.headers.get("Storage-Slug")
+    if not slug:
+        req = urllib.request.Request(loc, method="HEAD")
+        req.add_header("Tus-Resumable", "1.0.0")
+        with urllib.request.urlopen(req) as r:
+            slug = r.headers.get("Storage-Slug")
+    if not slug:
+        raise RuntimeError("no Storage-Slug returned for %s" % name)
+    link = "https://www.picofile.com/f/%s/%s" % (slug, name)
+    time.sleep(1)
+    vreq = urllib.request.Request(link, method="HEAD")
+    with urllib.request.urlopen(vreq) as r:
+        cl = r.headers.get("Content-Length")
+        if cl and int(cl) != size:
+            raise RuntimeError("size mismatch for %s: %s != %s" % (name, cl, size))
+    print(link, flush=True)
+    return link
+
+
+def main():
+    links = []
+    for path in sys.argv[1:]:
+        for attempt in range(3):
+            try:
+                links.append(upload(path))
+                break
+            except Exception as e:
+                if attempt == 2:
+                    raise
+                time.sleep(5)
+    if sys.argv[1:]:
+        outdir = os.path.dirname(os.path.abspath(sys.argv[1]))
+        with open(os.path.join(outdir, "picofile-links.txt"), "w") as f:
+            f.write("\n".join(links) + "\n")
+
+
+if __name__ == "__main__":
+    main()
