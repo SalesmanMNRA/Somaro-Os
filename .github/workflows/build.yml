@@ -65,9 +65,9 @@ jobs:
           set -eux
           mkdir -p /tmp/pkgfiles
           for p in localrepo/*.pkg.tar.*; do
-            bsdtar -tf "$p" | sed 's#^\./##' | grep -v '/$' | sort -u > "/tmp/pkgfiles/$(basename "$p").files"
+            bsdtar -tf "$p" | sed 's#^\./##' | grep -v '/$' | grep -v '^\.' | sort -u > "/tmp/pkgfiles/$(basename "$p").files"
           done
-          pacman -Ql bash | awk '{print $2}' | grep -v '/$' | sort -u > /tmp/pkgfiles/bash.files
+          pacman -Ql bash | awk '{print $2}' | sed 's#^/##' | grep -v '/$' | grep -v '^\.' | sort -u > /tmp/pkgfiles/bash.files
           cat /tmp/pkgfiles/*.files | sort | uniq -d > /tmp/dup-paths.txt
           if [ -s /tmp/dup-paths.txt ]; then
             echo "--- duplicate file paths across packages ---"
