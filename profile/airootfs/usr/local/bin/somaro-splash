@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""SoMaro OS splash: logo centered on black, thin red progress line, yellow loading text."""
+import os
+import sys
+import time
+
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QGuiApplication, QLinearGradient, QPainter, QPixmap
+from PyQt6.QtWidgets import QApplication, QWidget
+
+ART = "/usr/share/somaro/art"
+
+
+class Splash(QWidget):
+    def __init__(self, seconds=2.6):
+        super().__init__()
+        self.setWindowTitle("SoMaro Splash")
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)
+        self.setStyleSheet("background-color: #050507;")
+        self.start = time.monotonic()
+        self.seconds = seconds
+        self.phase = 0.0
+        self.logo = QPixmap(os.path.join(ART, "mark-512.png"))
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.tick)
+        self.timer.start(30)
+
+    def tick(self):
+        self.phase += 0.03
+        if self.phase > 1.0:
+            self.phase = 0.0
+        if time.monotonic() - self.start >= self.seconds:
+            self.close()
+            return
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w = self.width()
+        h = self.height()
+        p.fillRect(self.rect(), QColor("#050507"))
+
+        # red top line and subtle vignette frame
+        p.fillRect(QRectF(0, 0, w, 3), QColor("#E11D2E"))
+        p.setPen(QColor(225, 29, 46, 40))
+        p.drawRect(QRectF(16, 16, w - 32, h - 32))
+
+        # centered logo
+        size = int(min(w, h) * 0.24)
+        if not self.logo.isNull():
+            scaled = self.logo.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+            p.drawPixmap(int(w / 2 - scaled.width() / 2), int(h * 0.28), scaled)
+
+        # wordmark
+        p.setPen(QColor("#F5F5F2"))
+        f = QFont("Montserrat", max(18, int(h * 0.045)))
+        f.setWeight(QFont.Weight.ExtraBold)
+        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 4)
+        p.setFont(f)
+        p.drawText(QRectF(0, h * 0.54, w, h * 0.08), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, "SoMaro OS")
+
+        p.setPen(QColor("#FFD60A"))
+        f2 = QFont("JetBrains Mono", max(9, int(h * 0.016)))
+        f2.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 3)
+        p.setFont(f2)
+        p.drawText(QRectF(0, h * 0.625, w, h * 0.05), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter, "1.00.1  EARLY ACCESS")
+
+        # thin red progress line with a moving yellow/red pulse
+        line_w = min(460, int(w * 0.4))
+        x0 = w / 2 - line_w / 2
+        y = h * 0.72
+        p.fillRect(QRectF(x0, y, line_w, 2), QColor("#E11D2E"))
+        px = x0 + self.phase * (line_w - 90)
+        grad = QLinearGradient(px, 0, px + 90, 0)
+        grad.setColorAt(0.0, QColor(255, 214, 10, 0))
+        grad.setColorAt(0.5, QColor(255, 214, 10, 255))
+        grad.setColorAt(1.0, QColor(255, 45, 63, 0))
+        p.fillRect(QRectF(px, y - 1, 90, 4), grad)
+
+        p.setPen(QColor("#FFD60A"))
+        f3 = QFont("JetBrains Mono", max(9, int(h * 0.015)))
+        f3.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 1)
+        p.setFont(f3)
+        p.drawText(QRectF(0, y + 22, w, 30), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+                   "Starting SoMaro OS...")
+        p.end()
+
+
+def main():
+    seconds = 2.6
+    for i, a in enumerate(sys.argv):
+        if a == "--hold" and i + 1 < len(sys.argv):
+            try:
+                seconds = float(sys.argv[i + 1])
+            except ValueError:
+                pass
+        if a == "--seconds" and i + 1 < len(sys.argv):
+            try:
+                seconds = float(sys.argv[i + 1])
+            except ValueError:
+                pass
+    app = QApplication(sys.argv[:1])
+    app.setApplicationName("somaro-splash")
+    app.setDesktopFileName("somaro-splash")
+    w = Splash(seconds)
+    w.showFullScreen()
+    QTimer.singleShot(int(seconds * 1000) + 200, app.quit)
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

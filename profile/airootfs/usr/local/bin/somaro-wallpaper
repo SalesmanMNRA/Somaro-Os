@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""SoMaro OS wallpaper picker: five dark wallpapers and one light wallpaper."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_core as core
+import somaro_ui as ui
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap
+from PyQt6.QtWidgets import QFrame, QGridLayout, QLabel, QVBoxLayout, QWidget
+
+
+class WallTile(QFrame):
+    def __init__(self, title, path, on_click):
+        super().__init__()
+        self._on_click = on_click
+        self.setObjectName("card")
+        self.setProperty("tile", "true")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 10, 10, 10)
+        lay.setSpacing(8)
+        img = QLabel()
+        img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pm = QPixmap(path)
+        if not pm.isNull():
+            img.setPixmap(pm.scaled(300, 170, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                    Qt.TransformationMode.SmoothTransformation))
+        t = QLabel(title)
+        t.setObjectName("tileTitle")
+        lay.addWidget(img)
+        lay.addWidget(t)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+
+
+def main():
+    app = ui.app("somaro-wallpaper")
+    win = QWidget()
+    win.setWindowTitle("SoMaro Wallpaper")
+    win.resize(1020, 700)
+    lay = QVBoxLayout(win)
+    lay.setContentsMargins(24, 24, 24, 24)
+    lay.setSpacing(14)
+    lay.addWidget(ui.header("Wallpaper", "FIVE DARK · ONE LIGHT · CLICK TO APPLY"))
+
+    grid = QGridLayout()
+    grid.setSpacing(14)
+
+    def choose(path, glass=True):
+        name = Path(path).name
+        if not glass:
+            core.apply_theme("light")
+        else:
+            core.write_state("dark_wallpaper", path)
+            if core.read_state("theme", "dark") == "light":
+                core.apply_theme("dark")
+            else:
+                core.set_wallpaper(path)
+            core.notify("SoMaro wallpaper", Path(path).stem.replace("somaro-", "").replace("-", " ").title())
+        win.close()
+
+    for i, (title, filename) in enumerate(core.WALLPAPERS):
+        path = str(Path(core.WALL_DIR) / filename)
+        tile = WallTile(title, path, lambda p=path, g=(filename != "somaro-light.png"): choose(p, g))
+        grid.addWidget(tile, i // 3, i % 3)
+    lay.addLayout(grid, 1)
+
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

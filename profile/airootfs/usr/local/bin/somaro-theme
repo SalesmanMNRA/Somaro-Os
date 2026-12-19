@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""SoMaro OS theme switcher.
+
+  somaro-theme            open the one-click chooser
+  somaro-theme dark       apply the dark main theme
+  somaro-theme light      apply the light theme
+  somaro-theme toggle     switch between dark and light
+"""
+import sys
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_core as core
+import somaro_ui as ui
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    if args:
+        if args[0] in ("dark", "light"):
+            core.apply_theme(args[0])
+            return
+        if args[0] == "toggle":
+            current = core.read_state("theme", "dark")
+            core.apply_theme("light" if current == "dark" else "dark")
+            return
+        print(__doc__)
+        sys.exit(2)
+
+    from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+    app = ui.app("somaro-theme")
+    win = QWidget()
+    win.setWindowTitle("SoMaro Theme")
+    win.setFixedSize(660, 400)
+    lay = QVBoxLayout(win)
+    lay.setContentsMargins(24, 24, 24, 24)
+    lay.setSpacing(14)
+    lay.addWidget(ui.header("Theme", "DARK MAIN THEME · LIGHT OPTION · ONE CLICK"))
+
+    def apply_and_close(name):
+        core.apply_theme(name)
+        win.close()
+
+    row = QHBoxLayout()
+    row.setSpacing(14)
+    dark = ui.Tile("Dark theme", "Cyber red on deep black, electric yellow accents. Main SoMaro look.",
+                   lambda: apply_and_close("dark"))
+    light = ui.Tile("Light theme", "Warm white, soft grey, red line art. Light wallpapers and panels.",
+                    lambda: apply_and_close("light"))
+    dark.setMinimumHeight(220)
+    light.setMinimumHeight(220)
+    row.addWidget(dark)
+    row.addWidget(light)
+    lay.addLayout(row, 1)
+
+    from PyQt6.QtWidgets import QLabel
+    cur = QLabel(f"Current theme: {core.read_state('theme', 'dark')}")
+    cur.setObjectName("muted")
+    lay.addWidget(cur)
+
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
