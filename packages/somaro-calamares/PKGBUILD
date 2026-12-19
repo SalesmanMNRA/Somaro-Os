@@ -1,5 +1,5 @@
 # Maintainer: SoMaro OS
-# Calamares brand, slideshow, stylesheet, module configs and install scripts.
+# Calamares brand, slideshow, stylesheet, module configs.
 pkgname=somaro-calamares
 pkgver=1.00.1
 pkgrel=1
@@ -12,12 +12,8 @@ depends=('calamares' 'somaro-branding')
 package() {
   local src="$startdir/../../profile/airootfs"
   cd "$src"
-  install -d "$pkgdir/etc/calamares" "$pkgdir/usr/local/bin"
+  install -d "$pkgdir/etc/calamares"
   cp -a etc/calamares/. "$pkgdir/etc/calamares/"
-  install -Dm755 usr/local/bin/somaro-installed-initramfs "$pkgdir/usr/local/bin/somaro-installed-initramfs"
-  install -Dm755 usr/local/bin/somaro-live-cleanup "$pkgdir/usr/local/bin/somaro-live-cleanup"
-  install -Dm755 usr/local/bin/somaro-postinstall "$pkgdir/usr/local/bin/somaro-postinstall"
   find "$pkgdir" -type d -exec chmod 755 {} +
   find "$pkgdir" -type f -exec chmod 644 {} +
-  chmod 755 "$pkgdir/usr/local/bin/somaro-installed-initramfs" "$pkgdir/usr/local/bin/somaro-live-cleanup" "$pkgdir/usr/local/bin/somaro-postinstall"
 }

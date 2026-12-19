@@ -19,11 +19,14 @@ package() {
   cp -a usr/lib/somaro/. "$pkgdir/usr/lib/somaro/"
   cp -a usr/share/applications/somaro-*.desktop "$pkgdir/usr/share/applications/"
   cp -a usr/share/wayland-sessions/somaro.desktop "$pkgdir/usr/share/wayland-sessions/"
-  install -d "$pkgdir/etc/skel" "$pkgdir/etc/xdg" "$pkgdir/etc/gtk-3.0" "$pkgdir/etc/gtk-4.0"
-  cp -a etc/skel/. "$pkgdir/etc/skel/"
+  install -d "$pkgdir/etc/xdg" "$pkgdir/etc/gtk-3.0" "$pkgdir/etc/gtk-4.0" "$pkgdir/etc/profile.d"
   cp -a etc/xdg/. "$pkgdir/etc/xdg/"
   cp -a etc/gtk-3.0/. "$pkgdir/etc/gtk-3.0/"
   cp -a etc/gtk-4.0/. "$pkgdir/etc/gtk-4.0/"
+  install -Dm644 etc/profile.d/somaro-shell.sh "$pkgdir/etc/profile.d/somaro-shell.sh"
+  install -d "$pkgdir/etc/skel"
+  cp -a etc/skel/. "$pkgdir/etc/skel/"
+  rm -f "$pkgdir/etc/skel/.bashrc"
   find "$pkgdir" -type d -exec chmod 755 {} +
   find "$pkgdir" -type f -exec chmod 644 {} +
   find "$pkgdir/usr/local/bin" -type f -exec chmod 755 {} +
