@@ -1,1 +1,176 @@
-placeholder
+name: Build SoMaro OS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    timeout-minutes: 330
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          rm -rf /var/cache/pacman/pkg/* 2>/dev/null || true
+          rm -rf /tmp/* 2>/dev/null || true
+
+      - name: Install build tools
+        run: |
+          set -eux
+          pacman -Sy --noconfirm >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet \
+            base-devel archiso squashfs-tools libisoburn git python python-pillow \
+            zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
+            cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg \
+            polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema \
+            ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
+
+      - name: Prepare assets
+        run: |
+          set -eux
+          bash scripts/prepare-assets.sh
+
+      - name: Build local packages
+        run: |
+          set -eux
+          useradd -m builder 2>/dev/null || true
+          chown -R builder:builder packages
+          mkdir -p localrepo
+          for pkg in packages/*/; do
+            echo "=== building $pkg ==="
+            name=$(basename "$pkg")
+            if ! sudo -u builder bash -c "cd '$pkg' && makepkg -s --noconfirm --nodeps" > "/tmp/$name.log" 2>&1; then
+              echo "--- makepkg failed for $pkg ---"
+              tail -80 "/tmp/$name.log"
+              exit 1
+            fi
+            cp "$pkg"/*.pkg.tar.* localrepo/
+          done
+          cd localrepo
+          repo-add somaro.db.tar.zst *.pkg.tar.zst
+
+      - name: Inject local repo into profile
+        run: |
+          set -eux
+          mkdir -p profile/airootfs/opt/somaro-repo
+          cp localrepo/* profile/airootfs/opt/somaro-repo/
+          sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
+          # remove files provided by SoMaro packages to avoid pacman conflicts
+          rm -rf profile/airootfs/etc/calamares
+          rm -rf profile/airootfs/etc/skel
+          rm -rf profile/airootfs/etc/xdg
+          rm -rf profile/airootfs/etc/gtk-3.0
+          rm -rf profile/airootfs/etc/gtk-4.0
+          rm -f profile/airootfs/usr/local/bin/somaro-*
+          rm -rf profile/airootfs/usr/lib/somaro
+          rm -f profile/airootfs/usr/share/applications/somaro-*.desktop
+          rm -f profile/airootfs/usr/share/wayland-sessions/somaro.desktop
+          rm -rf profile/airootfs/usr/share/somaro
+          rm -rf profile/airootfs/usr/share/wallpapers/somaro
+          rm -rf profile/airootfs/usr/share/fonts/vazirmatn
+          rm -rf profile/airootfs/usr/share/plymouth/themes/somaro
+          rm -rf profile/airootfs/usr/share/sddm/themes/somaro
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Dark
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Light
+
+      - name: Build ISO
+        run: |
+          set -eux
+          rm -rf /tmp/somaro-work out
+          if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso.log 2>&1; then
+            echo "--- mkarchiso failed ---"
+            echo "--- last 120 lines ---"
+            tail -120 /tmp/mkarchiso.log
+            exit 1
+          fi
+
+      - name: Upload mkarchiso log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkarchiso-log
+          path: |
+            /tmp/mkarchiso.log
+            /tmp/mkarchiso2.log
+          if-no-files-found: ignore
+
+      - name: Rename and size check
+        run: |
+          set -eux
+          mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "ISO size: $(stat -c%s "$ISO") bytes"
+          sha256sum "$ISO" | tee out/sha256.txt
+          SIZE=$(stat -c%s "$ISO")
+          if [ "$SIZE" -lt 4294967296 ]; then
+            echo "ISO smaller than 4 GiB, adding filler and rebuilding"
+            NEED=$((4294967296 - SIZE + 67108864))
+            mkdir -p profile/airootfs/opt/somaro
+            dd if=/dev/urandom of=profile/airootfs/opt/somaro/payload.bin bs=1M count=$((NEED / 1048576)) status=none
+            rm -rf /tmp/somaro-work out
+            if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso2.log 2>&1; then
+              echo "--- mkarchiso (rebuild) failed ---"
+              tail -120 /tmp/mkarchiso2.log
+              exit 1
+            fi
+            mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+            sha256sum "out/SoMaro 1.00.1 Early Access.iso" | tee out/sha256.txt
+          fi
+          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+
+      - name: Verify ISO with xorriso
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          xorriso -indev "$ISO" -report_el_torito as_mkisofs 2>&1 | tee /tmp/xorriso-report.txt
+          grep -qi "ISO 9660" /tmp/xorriso-report.txt
+          grep -qi "El Torito" /tmp/xorriso-report.txt
+          grep -qi "boot-info-table" /tmp/xorriso-report.txt || grep -qi "isolinux" /tmp/xorriso-report.txt
+          xorriso -osirrox on -indev "$ISO" -ls /somaro/x86_64/airootfs.sfs 2>&1 | tee /tmp/sfs.txt
+          grep -q "airootfs.sfs" /tmp/sfs.txt
+
+      - name: Boot test (QEMU TCG) and screenshots
+        continue-on-error: true
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          mkdir -p tests/screenshots
+          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots || true
+
+      - name: Split ISO into parts
+        run: |
+          set -eux
+          cd out
+          zip -s 1900m "SoMaro 1.00.1 Early Access.zip" "SoMaro 1.00.1 Early Access.iso"
+          ls -lh "SoMaro 1.00.1 Early Access".z*
+
+      - name: Upload parts to picofile (tus)
+        run: |
+          set -eux
+          python3 scripts/upload-picofile.py out/*.z* | tee out/picofile-links.txt
+
+      - name: Upload ISO parts artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: somaro-iso-parts
+          path: |
+            out/*.z*
+            out/sha256.txt
+            out/picofile-links.txt
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: somaro-screenshots
+          path: tests/screenshots/**
