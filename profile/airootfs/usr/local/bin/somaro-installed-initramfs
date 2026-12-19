@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# SoMaro OS - build the installed system's kernel and initramfs (runs in target chroot)
+set -euo pipefail
+
+rm -f /etc/mkinitcpio.conf.d/archiso.conf /etc/mkinitcpio.conf.d/somaro.conf
+cat > /etc/mkinitcpio.conf.d/somaro.conf <<'EOF'
+# SoMaro OS installed system: plymouth splash, no live-media hooks
+HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)
+COMPRESSION="zstd"
+COMPRESSION_OPTIONS=(-3 -T0)
+EOF
+
+if [ -f /usr/share/plymouth/themes/somaro/somaro.plymouth ]; then
+    plymouth-set-default-theme somaro >/dev/null 2>&1 || true
+fi
+
+mkinitcpio -P

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# SoMaro OS - remove live-only account and files from the installed system
+set -u
+NEW_USER="${1:-}"
+
+if [ "${NEW_USER}" != "somaro" ]; then
+    if id somaro >/dev/null 2>&1; then
+        userdel -r somaro >/dev/null 2>&1 || userdel somaro >/dev/null 2>&1 || true
+    fi
+    rm -rf /home/somaro
+fi
+rm -f /etc/sudoers.d/10-somaro /etc/somaro-live
+exit 0

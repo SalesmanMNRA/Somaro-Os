@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SoMaro OS - final configuration of the installed system (runs in target chroot)
+set -u
+USER_NAME="${1:-}"
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# --- services
+systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+systemctl enable bluetooth.service >/dev/null 2>&1 || true
+systemctl enable sddm.service >/dev/null 2>&1 || true
+systemctl enable fstrim.timer >/dev/null 2>&1 || true
+ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
+
+# --- sudo for wheel group (with password)
+if [ -f /etc/sudoers ]; then
+    sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+    grep -q '^#includedir /etc/sudoers.d' /etc/sudoers || echo '#includedir /etc/sudoers.d' >> /etc/sudoers
+fi
+chmod 440 /etc/sudoers 2>/dev/null || true
+
+# --- user groups (wheelel etc.)
+if [ -n "${USER_NAME}" ] && id "${USER_NAME}" >/dev/null 2>&1; then
+    for g in wheel video audio storage network input render optical power rfkill; do
+        getent group "$g" >/dev/null && usermod -aG "$g" "${USER_NAME}" || true
+    done
+    if getent group docker >/dev/null; then usermod -aG docker "${USER_NAME}" || true; fi
+    usermod -s /usr/bin/zsh "${USER_NAME}" || true
+fi
+
+# --- SDDM theme and Hyprland session
+install -d -m 0755 /etc/sddm.conf.d
+[ -f /etc/sddm.conf ] || printf '[Theme]\nCurrent=somaro\n' > /etc/sddm.conf
+
+# --- keep Persian + English locales generated
+if [ -f /etc/locale.gen ]; then
+    sed -i 's/^#en_US.UTF-8/en_US.UTF-8/; s/^#fa_IR.UTF-8/fa_IR.UTF-8/' /etc/locale.gen
+    locale-gen >/dev/null 2>&1 || true
+fi
+
+# --- Calamares log + install marker
+rm -f /etc/somaro-live
+echo "SoMaro OS 1.00.1 Early Access install complete" > /etc/somaro-installed
+
+# --- font cache after user files are in place
+fc-cache -f >/dev/null 2>&1 || true
+exit 0
