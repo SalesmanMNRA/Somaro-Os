@@ -73,9 +73,8 @@ jobs:
           rm -rf /tmp/somaro-work out
           if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso.log 2>&1; then
             echo "--- mkarchiso failed ---"
-            grep -iE 'error|fail|cannot|not found|no such' /tmp/mkarchiso.log | tail -40
-            echo "--- last 30 lines ---"
-            tail -30 /tmp/mkarchiso.log
+            echo "--- last 8 lines ---"
+            tail -8 /tmp/mkarchiso.log
             exit 1
           fi
 
