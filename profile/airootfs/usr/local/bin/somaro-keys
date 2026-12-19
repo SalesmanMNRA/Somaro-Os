@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""SoMaro OS keybindings viewer."""
+import sys
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_ui as ui
+
+from PyQt6.QtWidgets import QGridLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+
+KEYS = [
+    ("Super + D", "Open the SoMaro launcher (Wofi)"),
+    ("Super + Return", "Open Kitty terminal"),
+    ("Super + Q", "Close the active window"),
+    ("Super + Shift + Q", "Leave Hyprland (log out)"),
+    ("Super + L", "Lock the screen (Hyprlock)"),
+    ("Super + E", "Open the SoMaro power menu"),
+    ("Super + T", "Open the SoMaro Welcome window"),
+    ("Super + Shift + W", "Switch theme (dark / light in one click)"),
+    ("Super + W", "Open the wallpaper picker"),
+    ("Super + N", "Open NVIDIA setup (GT 630 legacy fallback)"),
+    ("Super + G", "Open gaming setup (Steam, Lutris, RetroArch, Sober)"),
+    ("Super + U", "Update system, AUR and Flatpak"),
+    ("Super + S", "Screenshot a region (Slurp + Grim)"),
+    ("Print", "Screenshot the full screen"),
+    ("Super + V", "Open clipboard history (Cliphist)"),
+    ("Super + /", "Open this keybindings viewer"),
+    ("Super + B", "Open Firefox"),
+    ("Super + C", "Open VS Code"),
+    ("Super + F", "Fullscreen the active window"),
+    ("Super + Shift + F", "Float / tile the active window"),
+    ("Super + P", "Pseudo-tile (dwindle layout)"),
+    ("Super + J", "Toggle split direction"),
+    ("Super + 1..6", "Switch to workspace 1..6"),
+    ("Super + Shift + 1..6", "Move the window to workspace 1..6"),
+    ("Super + Arrows", "Move focus (left, right, up, down)"),
+    ("Super + Shift + Arrows", "Move the active window"),
+    ("Super + Mouse drag", "Move or resize a floating window"),
+    ("Super + Mouse wheel", "Switch workspaces"),
+    ("Alt + Shift", "Switch keyboard layout: US / Persian"),
+    ("XF86 volume keys", "Volume up, down, mute (PipeWire)"),
+    ("XF86 brightness keys", "Screen brightness up / down"),
+]
+
+
+def main():
+    app = ui.app("somaro-keys")
+    win = QWidget()
+    win.setWindowTitle("SoMaro Keybindings")
+    win.resize(720, 620)
+    outer = QVBoxLayout(win)
+    outer.setContentsMargins(24, 24, 24, 24)
+    outer.setSpacing(14)
+    outer.addWidget(ui.header("Keybindings", "SUPER IS THE SOMARO MOD KEY"))
+
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+    body = QWidget()
+    grid = QGridLayout(body)
+    grid.setContentsMargins(4, 4, 4, 4)
+    grid.setHorizontalSpacing(18)
+    grid.setVerticalSpacing(8)
+    for row, (key, action) in enumerate(KEYS):
+        k = QLabel(key)
+        k.setObjectName("key")
+        a = QLabel(action)
+        grid.addWidget(k, row, 0)
+        grid.addWidget(a, row, 1)
+    grid.setColumnStretch(1, 1)
+    grid.setRowStretch(len(KEYS), 1)
+    scroll.setWidget(body)
+    outer.addWidget(scroll, 1)
+
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

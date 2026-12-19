@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# SoMaro OS NTFS helper (runs as root through pkexec).
+# usage: somaro-ntfs-apply mount|unmount|fstab <device> <label> <uid> <gid>
+set -u
+
+ACTION="${1:-}"
+DEV="${2:-}"
+LABEL="${3:-Windows}"
+UID_="${4:-1000}"
+GID_="${5:-1000}"
+BASE="/mnt/somaro-shares"
+SAFE="$(printf '%s' "${LABEL}" | tr -c 'A-Za-z0-9._-' '_')"
+[ -n "${SAFE}" ] || SAFE="Windows"
+DIR="${BASE}/${SAFE}"
+OPTS="uid=${UID_},gid=${GID_},umask=022,dmask=022,fmask=133,iocharset=utf8,windows_names"
+
+[ -n "${DEV}" ] || { echo "missing device"; exit 2; }
+
+case "${ACTION}" in
+    mount)
+        mkdir -p "${DIR}"
+        if mountpoint -q "${DIR}"; then echo "already mounted: ${DIR}"; exit 0; fi
+        mount -t ntfs3 -o "${OPTS}" "${DEV}" "${DIR}" 2>/dev/null || mount -t ntfs-3g -o "${OPTS}" "${DEV}" "${DIR}"
+        echo "SoMaro OS: ${DEV} mounted at ${DIR}"
+        ;;
+    unmount)
+        umount "${DIR}" 2>/dev/null || umount "${DEV}" 2>/dev/null || true
+        echo "SoMaro OS: unmounted ${DEV}"
+        ;;
+    fstab)
+        mkdir -p "${DIR}"
+        cp -n /etc/fstab /etc/fstab.somaro.bak 2>/dev/null || true
+        if grep -q " ${DIR} " /etc/fstab; then
+            sed -i "\| ${DIR} |d" /etc/fstab
+            echo "SoMaro OS: removed ${DIR} from /etc/fstab"
+        else
+            printf '%s %s ntfs3 %s,nofail,x-systemd.device-timeout=10 0 0\n' "${DEV}" "${DIR}" "${OPTS}" >> /etc/fstab
+            echo "SoMaro OS: ${DEV} will be mounted at ${DIR} on every boot"
+        fi
+        ;;
+    *)
+        echo "usage: somaro-ntfs-apply mount|unmount|fstab <device> <label> <uid> <gid>"; exit 2 ;;
+esac

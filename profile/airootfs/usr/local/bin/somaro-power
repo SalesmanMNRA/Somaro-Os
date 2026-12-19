@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""SoMaro OS power menu."""
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_ui as ui
+
+from PyQt6.QtWidgets import QGridLayout, QVBoxLayout, QWidget
+
+
+def run(argv):
+    subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main():
+    app = ui.app("somaro-power")
+    win = QWidget()
+    win.setWindowTitle("SoMaro Power")
+    win.resize(720, 520)
+    lay = QVBoxLayout(win)
+    lay.setContentsMargins(24, 24, 24, 24)
+    lay.setSpacing(14)
+    lay.addWidget(ui.header("Power", "LOCK · LOG OUT · SUSPEND · RESTART · POWER OFF"))
+
+    grid = QGridLayout()
+    grid.setSpacing(14)
+    items = [
+        ("Lock", "Lock the screen with Hyprlock", ["hyprlock"]),
+        ("Log out", "Leave the Hyprland session", ["hyprctl", "dispatch", "exit"]),
+        ("Suspend", "Sleep the computer", ["systemctl", "suspend"]),
+        ("Restart", "Reboot the computer", ["systemctl", "reboot"]),
+        ("Power off", "Shut the computer down", ["systemctl", "poweroff"]),
+    ]
+    for i, (title, desc, argv) in enumerate(items):
+        grid.addWidget(ui.Tile(title, desc, lambda a=argv: (run(a), win.close())), i // 3, i % 3)
+    lay.addLayout(grid, 1)
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

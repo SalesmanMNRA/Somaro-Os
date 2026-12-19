@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""SoMaro OS clipboard history (cliphist + wl-clipboard)."""
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_ui as ui
+
+from PyQt6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+
+
+def get_entries():
+    try:
+        out = subprocess.run(["cliphist", "list"], capture_output=True, text=True, timeout=5).stdout
+    except Exception:
+        return []
+    rows = []
+    for line in out.splitlines():
+        if "\t" not in line:
+            continue
+        key, preview = line.split("\t", 1)
+        preview = preview.replace("\n", " ").strip()
+        if not preview or preview.startswith("[["):
+            preview = preview or "(binary or image data)"
+        rows.append((key, preview[:110]))
+    return rows
+
+
+class ClipboardWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("SoMaro Clipboard")
+        self.resize(720, 520)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(24, 24, 24, 24)
+        lay.setSpacing(12)
+        lay.addWidget(ui.header("Clipboard", "CLIPHIST HISTORY · CLICK TO COPY"))
+
+        self.list = QListWidget()
+        lay.addWidget(self.list, 1)
+        self.reload()
+        self.list.itemDoubleClicked.connect(self.copy_item)
+        self.list.itemActivated.connect(self.copy_item)
+
+        row = QHBoxLayout()
+        self.status = ui.QLabel("Double-click an entry to copy it back to the clipboard.") if hasattr(ui, "QLabel") else None
+        copy_btn = QPushButton("Copy selected")
+        copy_btn.setObjectName("primary")
+        copy_btn.clicked.connect(lambda: self.copy_item(self.list.currentItem()))
+        clear_btn = QPushButton("Clear history")
+        clear_btn.clicked.connect(self.clear)
+        row.addWidget(copy_btn)
+        row.addWidget(clear_btn)
+        row.addStretch(1)
+        lay.addLayout(row)
+
+    def reload(self):
+        self.list.clear()
+        self.rows = get_entries()
+        if not self.rows:
+            self.list.addItem(QListWidgetItem("Clipboard history is empty. Copy text with Ctrl+C and open this window again."))
+            return
+        for key, preview in self.rows:
+            item = QListWidgetItem(preview)
+            item.setData(256, key)
+            self.list.addItem(item)
+
+    def copy_item(self, item):
+        if item is None:
+            return
+        key = item.data(256)
+        if not key:
+            return
+        data = subprocess.run(["cliphist", "decode", str(key)], capture_output=True).stdout
+        subprocess.run(["wl-copy"], input=data)
+        self.close()
+
+    def clear(self):
+        subprocess.run(["cliphist", "wipe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.reload()
+
+
+def main():
+    app = ui.app("somaro-clipboard")
+    w = ClipboardWindow()
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
