@@ -169,6 +169,19 @@ jobs:
           test "$(stat -c%s "$ISO")" -ge 4294967296
           test -f out/sha256.txt
 
+      - name: Upload xorriso reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xorriso-reports
+          path: |
+            /tmp/pvd.txt
+            /tmp/eltorito.txt
+            /tmp/isolinux.txt
+            /tmp/sysarea.txt
+            /tmp/sfs.txt
+          if-no-files-found: ignore
+
       - name: Boot test (QEMU TCG) and screenshots
         continue-on-error: true
         run: |
