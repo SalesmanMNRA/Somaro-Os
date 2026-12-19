@@ -69,7 +69,11 @@ jobs:
         run: |
           set -eux
           rm -rf /tmp/somaro-work out
-          mkarchiso -v -r -w /tmp/somaro-work -o out profile
+          if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso.log 2>&1; then
+            echo "--- mkarchiso failed ---"
+            tail -120 /tmp/mkarchiso.log
+            exit 1
+          fi
 
       - name: Rename and size check
         run: |
@@ -85,7 +89,11 @@ jobs:
             mkdir -p profile/airootfs/opt/somaro
             dd if=/dev/urandom of=profile/airootfs/opt/somaro/payload.bin bs=1M count=$((NEED / 1048576)) status=none
             rm -rf /tmp/somaro-work out
-            mkarchiso -v -r -w /tmp/somaro-work -o out profile
+            if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso2.log 2>&1; then
+              echo "--- mkarchiso (rebuild) failed ---"
+              tail -120 /tmp/mkarchiso2.log
+              exit 1
+            fi
             mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
             sha256sum "out/SoMaro 1.00.1 Early Access.iso" | tee out/sha256.txt
           fi
