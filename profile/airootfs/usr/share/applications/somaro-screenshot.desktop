@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Screenshot
+Comment=Take a region screenshot (Grim + Slurp)
+Exec=somaro-screenshot
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Utility;

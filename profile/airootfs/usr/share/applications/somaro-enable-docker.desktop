@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Enable Docker
+Comment=Install Docker and enable the Docker service
+Exec=kitty -e somaro-enable-docker
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Development;

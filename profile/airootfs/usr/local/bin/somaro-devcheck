@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# SoMaro OS dev check: prints the coding toolchain versions.
+set -u
+
+ok=0
+miss=0
+
+check() {
+    name="$1"; shift
+    if command -v "$1" >/dev/null 2>&1; then
+        ver="$("$@" 2>&1 | head -n1)"
+        printf "  [ok] %-14s %s\n" "${name}" "${ver}"
+        ok=$((ok + 1))
+    else
+        printf "  [--] %-14s missing\n" "${name}"
+        miss=$((miss + 1))
+    fi
+}
+
+has() {
+    name="$1"
+    if command -v "$2" >/dev/null 2>&1; then
+        printf "  [ok] %-14s %s\n" "${name}" "$(command -v "$2")"
+        ok=$((ok + 1))
+    else
+        printf "  [--] %-14s missing\n" "${name}"
+        miss=$((miss + 1))
+    fi
+}
+
+echo "=================================================="
+echo "  SoMaro OS 1.00.1 Early Access - Dev Check"
+echo "=================================================="
+echo "Coding:"
+check "Python" python3 --version
+check "pip" pip --version
+check "Node.js" node --version
+check "npm" npm --version
+check "Git" git --version
+check "Neovim" nvim --version
+check "VS Code" code --version
+check "GCC" gcc --version
+check "Make" make --version
+check "paru" paru --version
+check "Starship" starship --version
+check "lazygit" lazygit --version
+check "tmux" tmux -V
+check "Kitty" kitty --version
+check "Hyprland" Hyprland --version
+check "fastfetch" fastfetch --version
+has   "Firefox" firefox
+has   "Freebuff" somaro-freebuff
+echo "Gaming:"
+has   "Steam" steam
+has   "Lutris" lutris
+has   "RetroArch" retroarch
+has   "Prism" prismlauncher
+has   "MangoHud" mangohud
+has   "GameMode" gamemoderun
+has   "Flatpak" flatpak
+echo
+echo "Summary: ${ok} tools ready, ${miss} missing."
+[ "${miss}" -eq 0 ]

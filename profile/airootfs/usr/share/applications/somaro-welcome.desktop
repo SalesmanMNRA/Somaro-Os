@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Welcome
+Comment=Theme, wallpaper, gaming setup, NVIDIA setup and updates
+Exec=somaro-welcome
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;
+Keywords=somaro;welcome;

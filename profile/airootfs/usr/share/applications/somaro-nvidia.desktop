@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro NVIDIA Setup
+Comment=NVIDIA card report, GT 630 legacy nouveau fallback and safe boot
+Exec=somaro-nvidia
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Settings;

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Gaming
+Comment=Steam, Lutris, RetroArch, Prism Launcher, MangoHud, GameMode and Sober (Roblox)
+Exec=somaro-gaming
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Game;

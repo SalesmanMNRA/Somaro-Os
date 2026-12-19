@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# SoMaro OS - install and enable Docker (Docker is not in the ISO to keep it lean).
+set -euo pipefail
+
+if [ "$(id -u)" -eq 0 ]; then
+    target="${SUDO_USER:-root}"
+else
+    target="${USER}"
+fi
+
+echo "Installing docker and docker-compose..."
+sudo pacman -S --needed --noconfirm docker docker-compose
+
+sudo systemctl enable --now docker.service
+
+if [ "${target}" != "root" ]; then
+    sudo usermod -aG docker "${target}"
+fi
+
+echo
+echo "Docker is installed and enabled."
+echo "Log out and log in again (group 'docker'), then test: docker run hello-world"
+if [ -t 0 ] && [ -t 1 ]; then
+    echo "Press Enter to close this window."
+    read -r _ || true
+fi

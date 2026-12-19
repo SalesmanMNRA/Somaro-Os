@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install SoMaro OS
+Comment=Start the Calamares installer (live media only)
+Exec=/usr/local/bin/somaro-installer
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;

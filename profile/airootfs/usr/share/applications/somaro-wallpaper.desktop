@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Wallpaper
+Comment=Choose one of the SoMaro wallpapers
+Exec=somaro-wallpaper
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Settings;

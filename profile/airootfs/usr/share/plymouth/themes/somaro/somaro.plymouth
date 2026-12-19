@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=SoMaro OS
+Description=SoMaro OS 1.00.1 Early Access - black splash, thin red line, yellow text
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/somaro
+ScriptFile=/usr/share/plymouth/themes/somaro/somaro.script

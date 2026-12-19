@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro NTFS Share
+Comment=Mount Windows NTFS partitions
+Exec=somaro-ntfs-share
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;

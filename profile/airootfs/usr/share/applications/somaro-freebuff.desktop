@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Freebuff
+Comment=Freebuff Linux app or Freebuff web app
+Exec=somaro-freebuff
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Development;

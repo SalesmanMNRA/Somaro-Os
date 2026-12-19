@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""SoMaro OS gaming hub: status of the gaming stack + Sober (Roblox) setup."""
+import shutil
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/somaro")
+import somaro_ui as ui
+
+from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+TOOLS = [
+    ("Steam", "steam", ["steam"]),
+    ("Lutris", "lutris", ["lutris"]),
+    ("RetroArch", "retroarch", ["retroarch"]),
+    ("Prism Launcher", "prismlauncher", ["prismlauncher"]),
+    ("MangoHud", "mangohud", []),
+    ("GameMode", "gamemoderun", []),
+    ("Flatpak", "flatpak", []),
+    ("SoMaro Gaming Setup", "somaro-gaming-setup", ["somaro-gaming-setup"]),
+]
+
+
+def sober_installed():
+    if not shutil.which("flatpak"):
+        return False
+    try:
+        return subprocess.run(["flatpak", "info", "org.vinegarhq.Sober"], capture_output=True, timeout=8).returncode == 0
+    except Exception:
+        return False
+
+
+def spawn(argv):
+    subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def main():
+    app = ui.app("somaro-gaming")
+    win = QWidget()
+    win.setWindowTitle("SoMaro Gaming")
+    win.resize(900, 600)
+    lay = QVBoxLayout(win)
+    lay.setContentsMargins(24, 24, 24, 24)
+    lay.setSpacing(12)
+    lay.addWidget(ui.header("Gaming", "STEAM · LUTRIS · RETROARCH · PRISM · MANGOUD · GAMEMODE · SOBER"))
+
+    grid = QGridLayout()
+    grid.setSpacing(10)
+    row = 0
+    for name, binary, argv in TOOLS:
+        state = "installed" if shutil.which(binary) or shutil.which(binary.replace("gamemoderun", "gamemode")) else "not installed"
+        if name == "MangoHud" and shutil.which("mangohud"):
+            state = "installed"
+        l1 = QLabel(name)
+        l1.setObjectName("tileTitle")
+        l2 = QLabel(state)
+        l2.setObjectName("key" if state == "installed" else "muted")
+        grid.addWidget(l1, row, 0)
+        grid.addWidget(l2, row, 1)
+        if argv:
+            b = QPushButton("Open")
+            b.clicked.connect(lambda a=argv: spawn(a))
+            grid.addWidget(b, row, 2)
+        row += 1
+
+    l1 = QLabel("Sober (Roblox)")
+    l1.setObjectName("tileTitle")
+    l2 = QLabel("installed" if sober_installed() else "run SoMaro Gaming Setup")
+    l2.setObjectName("key" if sober_installed() else "muted")
+    grid.addWidget(l1, row, 0)
+    grid.addWidget(l2, row, 1)
+    lay.addLayout(grid)
+    lay.addStretch(1)
+
+    note = QLabel("Roblox on SoMaro OS runs through Sober (Flatpak) only. Press SoMaro Gaming Setup to add Flathub "
+                  "and install Sober. Proton games on the GT 630 work best in windowed mode or at 720p.")
+    note.setWordWrap(True)
+    note.setObjectName("muted")
+    lay.addWidget(note)
+
+    btns = QHBoxLayout()
+    setup = QPushButton("Open SoMaro Gaming Setup (Sober for Roblox)")
+    setup.setObjectName("primary")
+    setup.clicked.connect(lambda: spawn(["kitty", "-e", "somaro-gaming-setup"]))
+    if sober_installed():
+        sober = QPushButton("Start Sober (Roblox)")
+        sober.clicked.connect(lambda: spawn(["flatpak", "run", "org.vinegarhq.Sober"]))
+        btns.addWidget(sober)
+    close = QPushButton("Close")
+    close.setObjectName("ghost")
+    close.clicked.connect(win.close)
+    btns.addWidget(setup)
+    btns.addStretch(1)
+    btns.addWidget(close)
+    lay.addLayout(btns)
+
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

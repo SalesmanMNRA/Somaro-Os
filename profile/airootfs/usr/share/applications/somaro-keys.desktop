@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Keybindings
+Comment=Show all SoMaro OS keyboard shortcuts
+Exec=somaro-keys
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Utility;

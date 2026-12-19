@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Install App
+Comment=Install apps from the official repos, AUR or Flathub
+Exec=kitty -e bash -c 'somaro-install-app --search ""; echo; echo "usage: somaro-install-app <name> | --aur <name> | --flatpak <app-id> | --search <term>"; read -r _'
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Utility;
+NoDisplay=true

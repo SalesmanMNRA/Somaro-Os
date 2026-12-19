@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SoMaro OS install helper: install apps from the official repos, the AUR or Flathub.
+#
+#   somaro-install-app <name>              official repo, or AUR when not found
+#   somaro-install-app --aur <name>        AUR with paru
+#   somaro-install-app --flatpak <app-id>  Flathub
+#   somaro-install-app --search <term>     search the official repos
+set -u
+
+case "${1:-}" in
+    "")
+        echo "usage: somaro-install-app <name> | --aur <name> | --flatpak <app-id> | --search <term>"
+        exit 2
+        ;;
+    --search)
+        pacman -Ss "${2:?search term missing}" | head -n 60
+        ;;
+    --aur)
+        exec paru -S "${2:?package name missing}"
+        ;;
+    --flatpak)
+        flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+        exec flatpak install --user -y flathub "${2:?app id missing}"
+        ;;
+    *)
+        if pacman -Si "$1" >/dev/null 2>&1; then
+            sudo pacman -S --needed "$1"
+        elif command -v paru >/dev/null 2>&1; then
+            echo "$1 is not in the official repos. Trying the AUR with paru..."
+            paru -S "$1"
+        else
+            echo "$1 was not found."
+            exit 1
+        fi
+        ;;
+esac

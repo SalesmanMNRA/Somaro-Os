@@ -1,0 +1,10 @@
+# SoMaro OS boot splash: centered logo, thin red line, yellow loading text
+Window.SetBackgroundTopColor(0.020, 0.020, 0.027);
+Window.SetBackgroundBottomColor(0.020, 0.020, 0.027);
+
+splash.image = Image("splash.png");
+splash.sprite = Sprite(splash.image);
+splash.sprite.SetPosition(
+    Math.Int(Window.GetWidth() / 2 - splash.image.GetWidth() / 2),
+    Math.Int(Window.GetHeight() / 2 - splash.image.GetHeight() / 2)
+);

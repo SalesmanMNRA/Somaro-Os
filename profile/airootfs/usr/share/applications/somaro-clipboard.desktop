@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Clipboard
+Comment=Clipboard history (cliphist)
+Exec=somaro-clipboard
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Utility;
+NoDisplay=true

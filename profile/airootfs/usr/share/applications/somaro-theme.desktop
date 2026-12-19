@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Theme
+Comment=Switch between the dark main theme and the light theme
+Exec=somaro-theme
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Settings;

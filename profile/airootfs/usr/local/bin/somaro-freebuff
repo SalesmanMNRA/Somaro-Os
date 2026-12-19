@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SoMaro OS - Freebuff launcher.
+# Uses the Freebuff Linux app when it is installed, otherwise opens the Freebuff web app.
+set -u
+
+for cand in /usr/bin/freebuff /opt/freebuff/freebuff "${HOME}/.local/bin/freebuff"; do
+    if [ -x "${cand}" ] && [ "${cand}" != "$0" ]; then
+        exec "${cand}" "$@"
+    fi
+done
+
+URL="https://freebuff.com/"
+if command -v firefox >/dev/null 2>&1; then
+    exec firefox --new-window "${URL}"
+fi
+if command -v xdg-open >/dev/null 2>&1; then
+    exec xdg-open "${URL}"
+fi
+echo "No browser found. Open ${URL} in a browser."

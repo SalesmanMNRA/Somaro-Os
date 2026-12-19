@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Update
+Comment=Update system packages, AUR packages and Flatpak apps
+Exec=kitty -e somaro-update
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;

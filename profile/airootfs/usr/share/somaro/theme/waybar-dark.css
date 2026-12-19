@@ -1,0 +1,53 @@
+/* SoMaro OS Waybar - dark (main): black glass pills, yellow active workspace, white clock, red load */
+* {
+    font-family: "Montserrat", "Inter", "JetBrainsMono Nerd Font", "Vazirmatn";
+    font-size: 13px;
+    font-weight: 600;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+}
+
+window#waybar { background: transparent; color: #F5F5F2; }
+
+.modules-left, .modules-center, .modules-right {
+    background-color: rgba(9, 9, 13, 0.86);
+    border: 1px solid rgba(60, 60, 72, 0.55);
+    border-radius: 19px;
+    padding: 2px 8px;
+    margin: 0 2px;
+}
+
+#custom-launcher { color: #FFD60A; padding: 0 10px 0 6px; font-weight: 800; letter-spacing: 1px; }
+#workspaces { background: transparent; padding: 0 2px; }
+#workspaces button {
+    color: #9A9AA3; background: transparent; border-radius: 14px;
+    min-width: 26px; padding: 2px 6px; margin: 2px 2px;
+    transition: all 180ms ease-out;
+}
+#workspaces button:hover { color: #FFD60A; background-color: rgba(255, 214, 10, 0.10); }
+#workspaces button.active { color: #07070A; background-color: #FFD60A; box-shadow: 0 0 8px rgba(255, 214, 10, 0.45); }
+#workspaces button.urgent { color: #FFFFFF; background-color: #E11D2E; }
+#window { color: #C9C9D2; font-weight: 500; padding: 0 10px 0 4px; }
+#clock { color: #FFFFFF; font-weight: 800; font-size: 14px; padding: 0 8px; letter-spacing: 0.5px; }
+#custom-persian { color: #FFD60A; padding: 0 8px 0 4px; font-weight: 600; }
+
+#cpu, #memory, #pulseaudio, #network, #bluetooth, #tray {
+    color: #F5F5F2;
+    background-color: rgba(20, 20, 27, 0.72);
+    border: 1px solid rgba(60, 60, 72, 0.45);
+    border-radius: 14px;
+    padding: 2px 10px;
+    margin: 2px 2px;
+    font-weight: 600;
+}
+#cpu.warning, #cpu.critical, #memory.warning, #memory.critical {
+    color: #FF2D3F;
+    border-color: rgba(225, 29, 46, 0.65);
+    box-shadow: 0 0 8px rgba(225, 29, 46, 0.35);
+}
+#pulseaudio.muted, #network.disconnected { color: #9A9AA3; }
+#tray { padding: 2px 8px; }
+#tray > .needs-attention { background-color: rgba(225, 29, 46, 0.35); border-radius: 10px; }

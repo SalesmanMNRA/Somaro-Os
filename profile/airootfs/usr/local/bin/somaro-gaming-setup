@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# SoMaro OS gaming setup: Flathub + Sober for Roblox (the only Roblox method).
+set -u
+
+echo "=================================================="
+echo "  SoMaro OS 1.00.1 Early Access - Gaming Setup"
+echo "=================================================="
+echo
+echo "Installed gaming stack:"
+for t in steam lutris retroarch prismlauncher mangohud gamemoderun; do
+    if command -v "$t" >/dev/null 2>&1; then
+        printf "  [ok] %-14s %s\n" "$t" "$(command -v "$t")"
+    else
+        printf "  [--] %-14s missing\n" "$t"
+    fi
+done
+printf "  [ok] %-14s %s\n" "flatpak" "$(command -v flatpak || echo missing)"
+echo
+
+if ! command -v flatpak >/dev/null 2>&1; then
+    echo "flatpak is not installed. Install it with: sudo pacman -S flatpak"
+    exit 1
+fi
+
+echo "1/2  Adding Flathub for this user..."
+flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || exit 1
+
+echo "2/2  Installing Sober (Roblox) from Flathub..."
+if flatpak install --user -y flathub org.vinegarhq.Sober; then
+    mkdir -p "${HOME}/.local/share/somaro"
+    date -Iseconds > "${HOME}/.local/share/somaro/gaming-setup.done"
+    echo
+    echo "Done. Start Roblox with: flatpak run org.vinegarhq.Sober"
+    echo "Tip for the GT 630: use 720p and the lowest graphics preset in Roblox settings."
+else
+    echo "Sober install failed. Check the internet connection and run SoMaro Gaming Setup again."
+    exit 1
+fi
+echo
+echo "Press Enter to close this window."
+read -r _ || true

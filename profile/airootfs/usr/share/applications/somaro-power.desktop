@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Power
+Comment=Lock, log out, suspend, restart or power off
+Exec=somaro-power
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;
+NoDisplay=true

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Dev Check
+Comment=Show versions of the coding and gaming tools
+Exec=kitty -e somaro-devcheck
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Development;

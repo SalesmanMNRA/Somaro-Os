@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Gaming Setup
+Comment=Add Flathub and install Sober for Roblox
+Exec=kitty -e somaro-gaming-setup
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=Game;
