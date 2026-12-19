@@ -44,6 +44,13 @@ jobs:
           set -eux
           bash scripts/prepare-assets.sh
 
+      - name: Check migrate app syntax
+        run: |
+          set -eux
+          python3 -m py_compile profile/airootfs/usr/local/bin/somaro-migrate
+          test -f profile/airootfs/usr/share/applications/somaro-migrate.desktop
+          grep -q '^Name=SoMaro Migrate$' profile/airootfs/usr/share/applications/somaro-migrate.desktop
+
       - name: Build local packages
         run: |
           set -eux
@@ -103,6 +110,9 @@ jobs:
           rm -rf profile/airootfs/usr/share/sddm/themes/somaro
           rm -rf profile/airootfs/usr/share/themes/SoMaro-Dark
           rm -rf profile/airootfs/usr/share/themes/SoMaro-Light
+          # preserve live /etc/machine-id (do not delete; keep read-only)
+          test -s profile/airootfs/etc/machine-id
+          chmod 0444 profile/airootfs/etc/machine-id
 
       - name: Build ISO
         run: |
@@ -153,19 +163,25 @@ jobs:
         run: |
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
+          # ISO 9660 volume descriptor check
           xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
           grep -qi "Volume id" /tmp/pvd.txt
+          # El Torito check
           xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
           grep -qi "El Torito catalog" /tmp/eltorito.txt
           grep -qi "BIOS" /tmp/eltorito.txt
           grep -qi "UEFI" /tmp/eltorito.txt
+          # isolinux.bin present
           xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
           grep -q "isolinux.bin" /tmp/isolinux.txt
+          # Hybrid MBR / GPT check
           xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
           grep -qi "MBR" /tmp/sysarea.txt
           grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
+          # airootfs.sfs check
           xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
           grep -q "airootfs.sfs" /tmp/sfs.txt
+          # size and sha256 file
           test "$(stat -c%s "$ISO")" -ge 4294967296
           test -f out/sha256.txt
 
@@ -183,12 +199,11 @@ jobs:
           if-no-files-found: ignore
 
       - name: Boot test (QEMU TCG) and screenshots
-        continue-on-error: true
         run: |
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
           mkdir -p tests/screenshots
-          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots || true
+          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots
 
       - name: Split ISO into parts
         run: |
