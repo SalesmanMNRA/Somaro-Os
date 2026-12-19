@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoMaro Migrate
+Comment=Copy your files from Windows into SoMaro
+Exec=/usr/local/bin/somaro-migrate
+Icon=/usr/share/somaro/art/mark-256.png
+Categories=System;Utility;
+Terminal=false

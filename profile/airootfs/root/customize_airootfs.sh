@@ -28,6 +28,25 @@ chmod 0644 /usr/local/bin/somaro-lib.sh 2>/dev/null || true
 # --- 4. Services
 systemctl enable NetworkManager.service bluetooth.service >/dev/null 2>&1 || true
 ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
+systemctl enable sddm.service >/dev/null 2>&1 || true
+
+# --- 4b. Live boot: avoid systemd-firstboot wizard; go straight to graphical desktop
+systemctl mask systemd-firstboot.service >/dev/null 2>&1 || true
+ln -sf /dev/null /etc/systemd/system/systemd-firstboot.service
+systemctl set-default graphical.target >/dev/null 2>&1 || true
+ln -sf /usr/share/zoneinfo/Asia/Tehran /etc/localtime
+if ! grep -q '^LANG=' /etc/locale.conf 2>/dev/null; then
+  echo 'LANG=en_US.UTF-8' >> /etc/locale.conf
+else
+  sed -i 's/^LANG=.*/LANG=en_US.UTF-8/' /etc/locale.conf
+fi
+if [ ! -s /etc/hostname ]; then
+  echo 'somaro-live' > /etc/hostname
+fi
+if [ ! -s /etc/machine-id ]; then
+  printf '0123456789abcdef0123456789abcdef\n' > /etc/machine-id
+fi
+chmod 0444 /etc/machine-id
 
 # --- 5. Plymouth theme + font cache
 test -f /usr/share/plymouth/themes/somaro/somaro.plymouth && plymouth-set-default-theme somaro >/dev/null 2>&1 || true
