@@ -52,7 +52,7 @@ def upload(path):
             req = urllib.request.Request(loc, method="PATCH", data=data)
             req.add_header("Tus-Resumable", "1.0.0")
             req.add_header("Upload-Offset", str(offset))
-            req.add_header("Content-Type", "application/octet-stream")
+            req.add_header("Content-Type", "application/offset+octet-stream")
             req.add_header("Content-Length", str(len(data)))
             with urllib.request.urlopen(req) as r:
                 new_offset = r.headers.get("Upload-Offset")
