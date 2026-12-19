@@ -83,6 +83,7 @@ jobs:
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
           rm -f profile/airootfs/etc/skel/.bashrc
+          rm -f profile/airootfs/etc/profile.d/somaro-shell.sh
           rm -rf profile/airootfs/etc/calamares
           rm -rf profile/airootfs/etc/skel
           rm -rf profile/airootfs/etc/xdg
