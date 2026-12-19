@@ -1,0 +1,3 @@
+# SoMaro live user has passwordless sudo in the live session.
+# The installer removes this file and the live user from the installed system.
+somaro ALL=(ALL:ALL) NOPASSWD: ALL

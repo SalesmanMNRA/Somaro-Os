@@ -1,0 +1,13 @@
+NAME="SoMaro OS"
+PRETTY_NAME="SoMaro OS 1.00.1 Early Access"
+ID=somaro
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="1;31"
+HOME_URL="https://github.com/SalesmanMNRA/Somaro-Os"
+DOCUMENTATION_URL="https://github.com/SalesmanMNRA/Somaro-Os#readme"
+SUPPORT_URL="https://github.com/SalesmanMNRA/Somaro-Os/issues"
+BUG_REPORT_URL="https://github.com/SalesmanMNRA/Somaro-Os/issues"
+LOGO=somaro
+IMAGE_ID=somaro
+IMAGE_VERSION=1.00.1
