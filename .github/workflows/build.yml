@@ -3,10 +3,13 @@ name: Build SoMaro OS
 on:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: somaro-build
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -147,15 +150,24 @@ jobs:
           test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
 
       - name: Verify ISO with xorriso
-        continue-on-error: true
         run: |
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
-          xorriso -indev "$ISO" -report_el_torito as_mkisofs 2>&1 | tee /tmp/xorriso-report.txt
-          grep -qi "El Torito" /tmp/xorriso-report.txt
-          grep -qi "boot-info-table" /tmp/xorriso-report.txt || grep -qi "isolinux" /tmp/xorriso-report.txt
-          xorriso -osirrox on -indev "$ISO" -ls /somaro/x86_64/airootfs.sfs 2>&1 | tee /tmp/sfs.txt
+          xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
+          grep -qi "Volume id" /tmp/pvd.txt
+          xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
+          grep -qi "El Torito boot catalog" /tmp/eltorito.txt
+          grep -qi "BIOS" /tmp/eltorito.txt
+          grep -qi "UEFI" /tmp/eltorito.txt
+          xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
+          grep -q "isolinux.bin" /tmp/isolinux.txt
+          xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
+          grep -qi "MBR" /tmp/sysarea.txt
+          grep -qi "GPT" /tmp/sysarea.txt
+          xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
           grep -q "airootfs.sfs" /tmp/sfs.txt
+          test "$(stat -c%s "$ISO")" -ge 4294967296
+          test -f out/sha256.txt
 
       - name: Boot test (QEMU TCG) and screenshots
         continue-on-error: true
