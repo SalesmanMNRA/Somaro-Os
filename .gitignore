@@ -1,0 +1,28 @@
+# build output
+/build/
+/out/
+/localrepo/
+*.iso
+*.iso.sha256
+*.zip
+*.z01
+*.z02
+
+# generated art and downloaded binaries (created by scripts/prepare-assets.sh)
+profile/airootfs/usr/share/somaro/art/
+profile/airootfs/usr/share/wallpapers/somaro/
+profile/airootfs/usr/share/fonts/vazirmatn/
+profile/airootfs/usr/share/plymouth/themes/somaro/*.png
+profile/airootfs/usr/share/sddm/themes/somaro/background.png
+profile/airootfs/etc/calamares/branding/somaro/*.png
+profile/airootfs/etc/calamares/branding/somaro/banner.png
+profile/grub/themes/somaro/*.png
+profile/grub/fonts/
+profile/syslinux/splash.png
+profile/airootfs/opt/somaro-repo/
+profile/airootfs/opt/somaro/payload.bin
+profile/pacman.conf.local
+
+# python
+__pycache__/
+*.pyc
