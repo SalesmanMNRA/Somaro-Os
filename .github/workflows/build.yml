@@ -45,7 +45,12 @@ jobs:
           mkdir -p localrepo
           for pkg in packages/*/; do
             echo "=== building $pkg ==="
-            sudo -u builder bash -c "cd '$pkg' && makepkg -s --noconfirm --nodeps"
+            name=$(basename "$pkg")
+            if ! sudo -u builder bash -c "cd '$pkg' && makepkg -s --noconfirm --nodeps" > "/tmp/$name.log" 2>&1; then
+              echo "--- makepkg failed for $pkg ---"
+              tail -80 "/tmp/$name.log"
+              exit 1
+            fi
             cp "$pkg"/*.pkg.tar.* localrepo/
           done
           cd localrepo
