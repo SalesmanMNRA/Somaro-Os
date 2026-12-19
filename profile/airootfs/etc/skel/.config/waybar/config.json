@@ -1,0 +1,83 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 38,
+  "spacing": 8,
+  "margin-top": 8,
+  "margin-left": 12,
+  "margin-right": 12,
+  "modules-left": ["custom/launcher", "hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["clock", "custom/persian"],
+  "modules-right": ["cpu", "memory", "pulseaudio", "network", "bluetooth", "tray"],
+  "custom/launcher": {
+    "format": "◈ SoMaro",
+    "tooltip": true,
+    "tooltip-format": "Open the SoMaro launcher (Super + D)",
+    "on-click": "wofi --show drun"
+  },
+  "hyprland/workspaces": {
+    "format": "{name}",
+    "active-only": false,
+    "all-outputs": true,
+    "on-click": "activate",
+    "sort-by": "number"
+  },
+  "hyprland/window": {
+    "format": "{title}",
+    "max-length": 42,
+    "separate-outputs": true
+  },
+  "clock": {
+    "interval": 1,
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}",
+    "on-click": "somaro-welcome"
+  },
+  "custom/persian": {
+    "exec": "/usr/local/bin/somaro-persian-date --waybar",
+    "interval": 60,
+    "return-type": "json",
+    "tooltip": true
+  },
+  "cpu": {
+    "interval": 2,
+    "format": "● {usage}%",
+    "tooltip-format": "CPU load: {usage}%",
+    "states": { "warning": 60, "critical": 85 },
+    "on-click": "kitty -e btop"
+  },
+  "memory": {
+    "interval": 5,
+    "format": "▣ {percentage}%",
+    "tooltip-format": "RAM used: {used} / {total}",
+    "states": { "warning": 75, "critical": 90 },
+    "on-click": "kitty -e btop"
+  },
+  "pulseaudio": {
+    "format": "VOL {volume}%",
+    "format-muted": "VOL mute",
+    "tooltip-format": "{desc}",
+    "on-click": "pavucontrol",
+    "max-length": 12
+  },
+  "network": {
+    "format-wifi": "WIFI {essid}",
+    "format-ethernet": "LAN {ifname}",
+    "format-disconnected": "OFFLINE",
+    "tooltip-format": "{ifname} {ipaddr}/{cidr}",
+    "on-click": "kitty -e nmtui",
+    "max-length": 18
+  },
+  "bluetooth": {
+    "format": "BT {status}",
+    "format-off": "",
+    "format-disabled": "",
+    "format-connected": "BT {device_alias}",
+    "tooltip-format": "{controller_alias}",
+    "on-click": "bluetoothctl"
+  },
+  "tray": {
+    "icon-size": 15,
+    "spacing": 8
+  }
+}

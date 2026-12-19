@@ -1,0 +1,21 @@
+# SoMaro OS notifications: rounded black cards, red accent, yellow progress
+background-color=#F20A0A0FFF
+text-color=#FFF5F5F2FF
+border-color=#FFE11D2EFF
+progress-color=over #55FFD60A
+border-size=2
+border-radius=12
+padding=12
+margin=12
+width=360
+height=110
+default-timeout=6000
+ignore-timeout=0
+font=Montserrat 10
+anchor=top-right
+layer=overlay
+max-visible=4
+max-icon-size=32
+icons=1
+actions=1
+format=%i<b>%s</b>\n%b

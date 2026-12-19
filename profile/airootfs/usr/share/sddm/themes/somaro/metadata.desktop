@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=SoMaro
+Description=SoMaro OS - cyber red, deep black, electric yellow
+Author=SoMaro OS
+Email=
+Website=https://github.com/SalesmanMNRA/Somaro-Os
+Version=1.00.1
+License=MIT
+MainScript=Main.qml
+ConfigFile=theme.conf

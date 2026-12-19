@@ -1,0 +1,62 @@
+/* SoMaro OS launcher: dark glass, red highlight on the selected item */
+* {
+    font-family: "Montserrat", "Inter", "Vazirmatn";
+    font-size: 14px;
+}
+
+window {
+    margin: 0;
+    background-color: transparent;
+    border-radius: 16px;
+}
+
+#outer-box {
+    background-color: rgba(9, 9, 13, 0.94);
+    border: 1px solid rgba(60, 60, 72, 0.7);
+    border-radius: 16px;
+    padding: 16px;
+}
+
+#input {
+    background-color: #101017;
+    color: #F5F5F2;
+    border: 1px solid #2A2A33;
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    caret-color: #FFD60A;
+}
+
+#input:focus {
+    border: 1px solid #FFD60A;
+}
+
+#scroll {
+    margin: 0;
+}
+
+#entry {
+    padding: 9px 12px;
+    margin: 2px 0;
+    border-radius: 12px;
+    color: #D7D7DE;
+    background-color: transparent;
+}
+
+#entry:selected {
+    background-color: #E11D2E;
+    color: #FFFFFF;
+}
+
+#entry:selected #text {
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+#text {
+    margin-left: 10px;
+}
+
+#img {
+    margin-right: 4px;
+}

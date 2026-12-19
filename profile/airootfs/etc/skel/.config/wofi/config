@@ -1,0 +1,19 @@
+show=drun
+width=680
+height=460
+location=center
+orientation=vertical
+halign=center
+prompt=Search SoMaro...
+columns=1
+line_wrap=word
+dyn_priority=3
+insensitive=true
+allow_images=true
+image_size=28
+sort_order=default
+normal_window=false
+
+# hide noisy entries
+hide_meta=true
+no_actions=true
