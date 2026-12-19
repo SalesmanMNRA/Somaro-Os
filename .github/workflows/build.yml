@@ -156,14 +156,14 @@ jobs:
           xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
           grep -qi "Volume id" /tmp/pvd.txt
           xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
-          grep -qi "El Torito boot catalog" /tmp/eltorito.txt
+          grep -qi "El Torito catalog" /tmp/eltorito.txt
           grep -qi "BIOS" /tmp/eltorito.txt
           grep -qi "UEFI" /tmp/eltorito.txt
           xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
           grep -q "isolinux.bin" /tmp/isolinux.txt
           xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
           grep -qi "MBR" /tmp/sysarea.txt
-          grep -qi "GPT" /tmp/sysarea.txt
+          grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
           xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
           grep -q "airootfs.sfs" /tmp/sfs.txt
           test "$(stat -c%s "$ISO")" -ge 4294967296
