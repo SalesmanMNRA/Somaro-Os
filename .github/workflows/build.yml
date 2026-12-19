@@ -60,13 +60,29 @@ jobs:
           cd localrepo
           repo-add somaro.db.tar.zst *.pkg.tar.zst
 
+      - name: Check for package file conflicts
+        run: |
+          set -eux
+          mkdir -p /tmp/pkgfiles
+          for p in localrepo/*.pkg.tar.*; do
+            bsdtar -tf "$p" | sed 's#^\./##' | grep -v '/$' | sort -u > "/tmp/pkgfiles/$(basename "$p").files"
+          done
+          pacman -Ql bash | awk '{print $2}' | grep -v '/$' | sort -u > /tmp/pkgfiles/bash.files
+          cat /tmp/pkgfiles/*.files | sort | uniq -d > /tmp/dup-paths.txt
+          if [ -s /tmp/dup-paths.txt ]; then
+            echo "--- duplicate file paths across packages ---"
+            cat /tmp/dup-paths.txt
+            exit 1
+          fi
+          echo "No duplicate file paths across built packages."
+
       - name: Inject local repo into profile
         run: |
           set -eux
           mkdir -p profile/airootfs/opt/somaro-repo
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
-          # remove files provided by SoMaro packages to avoid pacman conflicts
+          rm -f profile/airootfs/etc/skel/.bashrc
           rm -rf profile/airootfs/etc/calamares
           rm -rf profile/airootfs/etc/skel
           rm -rf profile/airootfs/etc/xdg
