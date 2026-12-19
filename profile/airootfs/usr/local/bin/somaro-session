@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SoMaro OS session start: prepare the environment, then start Hyprland.
+set -u
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Hyprland
+export XDG_SESSION_DESKTOP=Hyprland
+
+export EDITOR=nvim
+
+# Virtual machines (QEMU std/virtio, VMware, VirtualBox) have no real GPU:
+# use Mesa software rendering so Hyprland can still start.
+VENDOR="$(cat /sys/class/drm/card*/device/vendor 2>/dev/null | head -n1)"
+case "${VENDOR}" in
+    0x1234|0x1af4|0x15ad|0x80ee)
+        export LIBGL_ALWAYS_SOFTWARE=1
+        ;;
+esac
+
+# Legacy NVIDIA GT 630 and older run on nouveau: avoid hardware cursor bugs.
+if lsmod 2>/dev/null | grep -q '^nouveau '; then
+    export WLR_NO_HARDWARE_CURSORS=1
+fi
+
+# dbus/systemd session environment
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY 2>/dev/null || true
+fi
+
+exec Hyprland "$@"

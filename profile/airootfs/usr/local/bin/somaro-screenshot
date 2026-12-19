@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# SoMaro OS screenshot: region (default) or full screen, saved to ~/Pictures/Screenshots
+set -u
+
+MODE="${1:-region}"
+DIR="${HOME}/Pictures/Screenshots"
+mkdir -p "${DIR}"
+FILE="${DIR}/somaro-$(date +%Y%m%d-%H%M%S).png"
+
+case "${MODE}" in
+    full|screen)
+        grim "${FILE}" || exit 1
+        ;;
+    *)
+        GEOM="$(slurp 2>/dev/null)" || exit 0
+        [ -n "${GEOM}" ] || exit 0
+        grim -g "${GEOM}" "${FILE}" || exit 1
+        ;;
+esac
+
+wl-copy < "${FILE}" 2>/dev/null || true
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -i "${FILE}" "Screenshot saved" "${FILE}"
+fi
+echo "${FILE}"

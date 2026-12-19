@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=SoMaro Desktop (Hyprland)
+Comment=SoMaro OS Hyprland session
+Exec=/usr/local/bin/somaro-session
+Type=Application
+DesktopNames=Hyprland
+X-GDM-SessionRegisters=true
