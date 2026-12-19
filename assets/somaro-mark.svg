@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SoMaro OS mark">
+  <!-- SoMaro OS mark: angular S in a hex shield. Cyber red, deep black, electric yellow. -->
+  <polygon points="512,52 920,186 920,548 512,972 104,548 104,186" fill="#07070A" stroke="#E11D2E" stroke-width="46" stroke-linejoin="round"/>
+  <polygon points="462,118 512,96 562,118 512,146" fill="#FFD60A"/>
+  <g stroke="none">
+    <polygon points="398,362 550,362 530,438 378,438" fill="#FFD60A"/>
+    <polygon points="522,362 674,362 654,438 502,438" fill="#FFD60A"/>
+    <polygon points="716,362 868,362 848,438 696,438" fill="#FFD60A"/>
+    <polygon points="300,438 452,438 432,514 280,514" fill="#FFD60A"/>
+    <polygon points="230,514 382,514 362,590 210,590" fill="#FFD60A"/>
+    <polygon points="160,590 312,590 292,666 140,666" fill="#FFD60A"/>
+    <polygon points="102,666 254,666 234,742 82,742" fill="#FFD60A"/>
+    <polygon points="44,742 196,742 176,818 24,818" fill="#FFD60A"/>
+    <polygon points="516,590 668,590 648,666 496,666" fill="#E11D2E"/>
+    <polygon points="586,666 738,666 718,742 566,742" fill="#E11D2E"/>
+    <polygon points="656,742 808,742 788,818 636,818" fill="#E11D2E"/>
+    <polygon points="236,818 388,818 368,894 216,894" fill="#E11D2E"/>
+    <polygon points="306,894 458,894 438,970 286,970" fill="#E11D2E"/>
+    <polygon points="376,818 528,818 508,894 356,894" fill="#E11D2E"/>
+    <polygon points="446,818 598,818 578,894 426,894" fill="#E11D2E"/>
+    <polygon points="516,818 668,818 648,894 496,894" fill="#E11D2E"/>
+  </g>
+</svg>
