@@ -66,6 +66,11 @@ jobs:
           mkdir -p profile/airootfs/opt/somaro-repo
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
+          # remove files provided by somaro-calamares package to avoid pacman conflicts
+          rm -rf profile/airootfs/etc/calamares
+          rm -f profile/airootfs/usr/local/bin/somaro-installed-initramfs
+          rm -f profile/airootfs/usr/local/bin/somaro-live-cleanup
+          rm -f profile/airootfs/usr/local/bin/somaro-postinstall
 
       - name: Build ISO
         run: |
