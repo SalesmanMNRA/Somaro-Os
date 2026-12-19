@@ -1,0 +1,516 @@
+#!/usr/bin/env python3
+import os
+import sys
+import json
+import shutil
+import subprocess
+import re
+
+from PyQt6.QtWidgets import (
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QComboBox, QCheckBox, QFileDialog, QProgressBar, QTextEdit, QGroupBox,
+    QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox,
+)
+from PyQt6.QtCore import Qt, QThread, pyqtSignal
+from PyQt6.QtGui import QFont
+
+BG = "#0b0b0d"
+CARD = "#15151a"
+RED = "#e11d2e"
+YELLOW = "#ffd60a"
+TEXT = "#e6e6e6"
+MUTED = "#9a9aa3"
+
+SKIP_USERS = {"Public", "Default", "Default User", "All Users"}
+FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, **kw)
+
+
+def is_root():
+    return os.geteuid() == 0
+
+
+def passwordless_sudo():
+    try:
+        r = subprocess.run(["sudo", "-n", "true"], capture_output=True)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def can_mount_direct():
+    return is_root() or passwordless_sudo()
+
+
+def lsblk_partitions():
+    r = run(["lsblk", "-J", "-o", "NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT,TYPE"])
+    parts = []
+    if r.returncode != 0:
+        return parts
+    try:
+        data = json.loads(r.stdout)
+    except Exception:
+        return parts
+    def walk(devs):
+        for d in devs:
+            if d.get("type") in ("part", "disk"):
+                fs = (d.get("fstype") or "").lower()
+                mp = d.get("mountpoint") or ""
+                name = d.get("name") or ""
+                size = d.get("size") or ""
+                label = d.get("label") or ""
+                is_ntfs = fs in ("ntfs", "ntfs3", "fuseblk")
+                is_win_mount = (not is_ntfs) and bool(mp) and os.path.isdir(os.path.join(mp, "Users"))
+                if is_ntfs or is_win_mount:
+                    parts.append({
+                        "device": "/dev/" + name,
+                        "size": size,
+                        "fstype": fs if fs else "mounted",
+                        "label": label,
+                        "mountpoint": mp,
+                        "mounted": bool(mp),
+                    })
+            if d.get("children"):
+                walk(d["children"])
+    walk(data.get("blockdevices", []))
+    seen = set()
+    out = []
+    for p in parts:
+        if p["device"] in seen:
+            continue
+        seen.add(p["device"])
+        out.append(p)
+    return out
+
+
+def folder_size(path):
+    total = 0
+    if not os.path.exists(path):
+        return 0
+    for root, _, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+
+def human_size(n):
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024:
+            return f"{n:.1f} {unit}"
+        n /= 1024
+    return f"{n:.1f} PiB"
+
+
+class CopyWorker(QThread):
+    progress = pyqtSignal(int, int, str)
+    finished = pyqtSignal(dict)
+
+    def __init__(self, sources, dest, replace):
+        super().__init__()
+        self.sources = sources
+        self.dest = dest
+        self.replace = replace
+        self._stop = False
+
+    def stop(self):
+        self._stop = True
+
+    def run(self):
+        copied = 0
+        skipped = 0
+        failed = 0
+        errors = []
+        files_to_copy = []
+        for src_folder, dst_folder in self.sources:
+            if not os.path.isdir(src_folder):
+                continue
+            for root, dirs, files in os.walk(src_folder):
+                rel = os.path.relpath(root, src_folder)
+                target_root = dst_folder if rel == "." else os.path.join(dst_folder, rel)
+                os.makedirs(target_root, exist_ok=True)
+                for f in files:
+                    s = os.path.join(root, f)
+                    d = os.path.join(target_root, f)
+                    files_to_copy.append((s, d))
+        total = 0
+        for s, _ in files_to_copy:
+            try:
+                total += os.path.getsize(s)
+            except OSError:
+                pass
+        done = 0
+        for s, d in files_to_copy:
+            if self._stop:
+                break
+            try:
+                if os.path.exists(d) and not self.replace:
+                    skipped += 1
+                    try:
+                        done += os.path.getsize(s)
+                    except OSError:
+                        pass
+                    self.progress.emit(done, total, f"skipped: {os.path.basename(s)}")
+                    continue
+                os.makedirs(os.path.dirname(d), exist_ok=True)
+                shutil.copy2(s, d)
+                copied += 1
+                try:
+                    done += os.path.getsize(s)
+                except OSError:
+                    pass
+                self.progress.emit(done, total, os.path.basename(s))
+            except Exception as e:
+                failed += 1
+                errors.append(f"{s}: {e}")
+                self.progress.emit(done, total, f"FAILED: {os.path.basename(s)}")
+        self.finished.emit({
+            "copied": copied, "skipped": skipped, "failed": failed,
+            "errors": errors, "total": total, "done": done,
+            "cancelled": self._stop,
+        })
+
+
+class MigrateWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("SoMaro Migrate")
+        self.resize(920, 720)
+        self.partition = None
+        self.mountpoint = None
+        self.users = []
+        self.worker = None
+        self._build_ui()
+        self._apply_style()
+        self.refresh_partitions()
+
+    def _apply_style(self):
+        self.setStyleSheet(f"""
+            QWidget {{ background: {BG}; color: {TEXT}; font-family: 'JetBrains Mono', monospace; font-size: 13px; }}
+            QGroupBox {{ border: 1px solid #2a2a33; border-radius: 12px; margin-top: 10px; padding: 10px; }}
+            QGroupBox::title {{ color: {YELLOW}; subcontrol-origin: margin; left: 12px; }}
+            QPushButton {{ background: {CARD}; color: {TEXT}; border: 1px solid #2a2a33; border-radius: 8px; padding: 6px 12px; }}
+            QPushButton:hover {{ border-color: {RED}; }}
+            QPushButton#primary {{ background: {RED}; color: white; border: none; }}
+            QPushButton#primary:hover {{ background: #ff2a3d; }}
+            QTableWidget {{ background: {CARD}; border: 1px solid #2a2a33; border-radius: 8px; gridline-color: #2a2a33; }}
+            QHeaderView::section {{ background: #1d1d24; color: {YELLOW}; padding: 4px; border: none; }}
+            QProgressBar {{ background: {CARD}; border: 1px solid #2a2a33; border-radius: 8px; text-align: center; }}
+            QProgressBar::chunk {{ background: {RED}; border-radius: 8px; }}
+            QTextEdit {{ background: {CARD}; border: 1px solid #2a2a33; border-radius: 8px; }}
+            QComboBox {{ background: {CARD}; border: 1px solid #2a2a33; border-radius: 8px; padding: 4px; }}
+            QCheckBox {{ spacing: 6px; }}
+        """)
+
+    def _build_ui(self):
+        layout = QVBoxLayout(self)
+        title = QLabel("SoMaro Migrate")
+        title.setStyleSheet(f"font-size: 22px; font-weight: bold; color: {RED};")
+        sub = QLabel("Move your files from Windows into SoMaro. Select a Windows partition, mount it, pick folders, copy.")
+        sub.setStyleSheet(f"color: {MUTED};")
+        layout.addWidget(title)
+        layout.addWidget(sub)
+
+        grp = QGroupBox("Detected Windows partitions")
+        g = QVBoxLayout(grp)
+        self.part_table = QTableWidget(0, 5)
+        self.part_table.setHorizontalHeaderLabels(["Device", "Size", "Type", "Label", "Mount"])
+        self.part_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.part_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.part_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        g.addWidget(self.part_table)
+        btnrow = QHBoxLayout()
+        self.btn_refresh = QPushButton("Refresh")
+        self.btn_mount = QPushButton("Mount (read-only)")
+        self.btn_unmount = QPushButton("Unmount")
+        btnrow.addWidget(self.btn_refresh)
+        btnrow.addWidget(self.btn_mount)
+        btnrow.addWidget(self.btn_unmount)
+        btnrow.addStretch()
+        g.addLayout(btnrow)
+        layout.addWidget(grp)
+
+        grp2 = QGroupBox("Users and folders")
+        g2 = QVBoxLayout(grp2)
+        g2.addWidget(QLabel("Windows user:"))
+        self.user_combo = QComboBox()
+        g2.addWidget(self.user_combo)
+        self.folder_checks = {}
+        frow = QHBoxLayout()
+        for name in FOLDERS:
+            cb = QCheckBox(name)
+            cb.setChecked(True)
+            self.folder_checks[name] = cb
+            frow.addWidget(cb)
+        g2.addLayout(frow)
+        layout.addWidget(grp2)
+
+        grp3 = QGroupBox("Destination")
+        g3 = QHBoxLayout(grp3)
+        self.dest_edit = QLabel(os.path.expanduser("~"))
+        self.dest_edit.setStyleSheet(f"background: {CARD}; padding: 6px; border-radius: 8px;")
+        self.btn_dest = QPushButton("Choose...")
+        g3.addWidget(self.dest_edit, 1)
+        g3.addWidget(self.btn_dest)
+        layout.addWidget(grp3)
+
+        self.chk_replace = QCheckBox("Replace existing files")
+        layout.addWidget(self.chk_replace)
+
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        layout.addWidget(self.progress)
+        self.status = QLabel("Ready.")
+        self.status.setStyleSheet(f"color: {MUTED};")
+        layout.addWidget(self.status)
+        self.log = QTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setMaximumHeight(160)
+        layout.addWidget(self.log)
+
+        arow = QHBoxLayout()
+        self.btn_copy = QPushButton("Copy")
+        self.btn_copy.setObjectName("primary")
+        self.btn_open = QPushButton("Open copied folder")
+        self.btn_cancel = QPushButton("Cancel")
+        arow.addWidget(self.btn_copy)
+        arow.addWidget(self.btn_open)
+        arow.addWidget(self.btn_cancel)
+        arow.addStretch()
+        layout.addLayout(arow)
+
+        self.btn_refresh.clicked.connect(self.refresh_partitions)
+        self.part_table.itemSelectionChanged.connect(self.on_partition_selected)
+        self.btn_mount.clicked.connect(self.mount_selected)
+        self.btn_unmount.clicked.connect(self.unmount)
+        self.btn_dest.clicked.connect(self.choose_dest)
+        self.btn_copy.clicked.connect(self.start_copy)
+        self.btn_cancel.clicked.connect(self.cancel_copy)
+        self.btn_open.clicked.connect(self.open_dest)
+        self.user_combo.currentIndexChanged.connect(self.on_user_changed)
+
+    def logmsg(self, msg):
+        self.log.append(msg)
+
+    def refresh_partitions(self):
+        self.part_table.setRowCount(0)
+        parts = lsblk_partitions()
+        if not parts:
+            self.logmsg("No Windows partitions found.")
+            return
+        for p in parts:
+            r = self.part_table.rowCount()
+            self.part_table.insertRow(r)
+            self.part_table.setItem(r, 0, QTableWidgetItem(p["device"]))
+            self.part_table.setItem(r, 1, QTableWidgetItem(p["size"]))
+            self.part_table.setItem(r, 2, QTableWidgetItem(p["fstype"]))
+            self.part_table.setItem(r, 3, QTableWidgetItem(p["label"]))
+            self.part_table.setItem(r, 4, QTableWidgetItem(p["mountpoint"] if p["mounted"] else "not mounted"))
+        self.logmsg(f"Found {len(parts)} partition(s).")
+
+    def on_partition_selected(self):
+        rows = self.part_table.selectionModel().selectedRows()
+        if not rows:
+            self.partition = None
+            return
+        idx = rows[0].row()
+        dev = self.part_table.item(idx, 0).text()
+        parts = lsblk_partitions()
+        self.partition = next((p for p in parts if p["device"] == dev), None)
+
+    def mount_selected(self):
+        if not self.partition:
+            QMessageBox.warning(self, "No selection", "Select a partition first.")
+            return
+        if self.partition["mounted"] and self.partition["mountpoint"]:
+            self.mountpoint = self.partition["mountpoint"]
+            self.logmsg(f"Already mounted at {self.mountpoint}")
+            self.load_users()
+            return
+        dev = self.partition["device"]
+        mp = "/mnt/somaro-migrate"
+        os.makedirs(mp, exist_ok=True)
+        direct = can_mount_direct()
+        def try_cmd(cmd):
+            if direct:
+                if is_root():
+                    return run(cmd)
+                else:
+                    return run(["sudo"] + cmd)
+            else:
+                return run(["pkexec"] + cmd)
+        r = try_cmd(["udisksctl", "mount", "--block-device", dev, "--filesystem-type", "ntfs3", "--options", "ro"])
+        success = False
+        if r.returncode == 0:
+            out = (r.stdout or "") + (r.stderr or "")
+            m = re.search(r"at\s+(\S+)", out)
+            self.mountpoint = m.group(1).rstrip(".") if m else mp
+            success = True
+        else:
+            last_err = (r.stderr or r.stdout or "").strip()
+            for cmd in (["mount", "-o", "ro,ntfs3", dev, mp], ["ntfs-3g", "-o", "ro", dev, mp]):
+                r2 = try_cmd(cmd)
+                if r2.returncode == 0:
+                    self.mountpoint = mp
+                    success = True
+                    break
+                last_err = (r2.stderr or r2.stdout or "").strip()
+        if not success:
+            err = last_err if last_err else "mount failed"
+            self.logmsg(f"Mount failed: {err}")
+            QMessageBox.critical(self, "Mount failed", err)
+            return
+        self.partition["mounted"] = True
+        self.partition["mountpoint"] = self.mountpoint
+        self.logmsg(f"Mounted at {self.mountpoint}")
+        self.load_users()
+
+    def unmount(self):
+        if not self.mountpoint:
+            return
+        if is_root():
+            run(["umount", self.mountpoint])
+        elif passwordless_sudo():
+            run(["sudo", "umount", self.mountpoint])
+        else:
+            run(["pkexec", "umount", self.mountpoint])
+        self.logmsg(f"Unmounted {self.mountpoint}")
+        self.mountpoint = None
+        if self.partition:
+            self.partition["mounted"] = False
+            self.partition["mountpoint"] = ""
+        self.user_combo.clear()
+        self.users = []
+
+    def load_users(self):
+        self.user_combo.clear()
+        self.users = []
+        if not self.mountpoint:
+            return
+        users_dir = os.path.join(self.mountpoint, "Users")
+        if not os.path.isdir(users_dir):
+            self.logmsg(f"No Users folder at {users_dir}")
+            QMessageBox.warning(self, "No users", f"No Users folder found at {users_dir}")
+            return
+        try:
+            entries = sorted(os.listdir(users_dir))
+        except PermissionError as e:
+            self.logmsg(f"Permission denied: {e}")
+            QMessageBox.critical(self, "Permission denied", str(e))
+            return
+        for name in entries:
+            full = os.path.join(users_dir, name)
+            if not os.path.isdir(full):
+                continue
+            if name in SKIP_USERS:
+                continue
+            self.users.append((name, full))
+            self.user_combo.addItem(name)
+        if not self.users:
+            self.logmsg("No Windows users found.")
+        else:
+            self.logmsg(f"Found users: {', '.join(u[0] for u in self.users)}")
+        self.on_user_changed()
+
+    def on_user_changed(self):
+        idx = self.user_combo.currentIndex()
+        if idx < 0 or idx >= len(self.users):
+            return
+        name, upath = self.users[idx]
+        for fname, cb in self.folder_checks.items():
+            fpath = os.path.join(upath, fname)
+            if os.path.isdir(fpath):
+                sz = folder_size(fpath)
+                cb.setText(f"{fname} ({human_size(sz)})")
+                cb.setEnabled(True)
+            else:
+                cb.setText(f"{fname} (missing)")
+                cb.setEnabled(False)
+                cb.setChecked(False)
+
+    def choose_dest(self):
+        d = QFileDialog.getExistingDirectory(self, "Destination", self.dest_edit.text())
+        if d:
+            self.dest_edit.setText(d)
+
+    def start_copy(self):
+        idx = self.user_combo.currentIndex()
+        if idx < 0 or idx >= len(self.users):
+            QMessageBox.warning(self, "No user", "Select a Windows user.")
+            return
+        name, upath = self.users[idx]
+        dest = self.dest_edit.text().strip()
+        if not dest:
+            QMessageBox.warning(self, "No destination", "Choose a destination.")
+            return
+        os.makedirs(dest, exist_ok=True)
+        sources = []
+        for fname, cb in self.folder_checks.items():
+            if not cb.isChecked():
+                continue
+            src = os.path.join(upath, fname)
+            if not os.path.isdir(src):
+                continue
+            dst = os.path.join(dest, fname)
+            sources.append((src, dst))
+        if not sources:
+            QMessageBox.warning(self, "Nothing selected", "Select at least one folder.")
+            return
+        self.btn_copy.setEnabled(False)
+        self.progress.setValue(0)
+        self.log.clear()
+        self.logmsg(f"Copying from {name} to {dest}...")
+        self.worker = CopyWorker(sources, dest, self.chk_replace.isChecked())
+        self.worker.progress.connect(self.on_progress)
+        self.worker.finished.connect(self.on_finished)
+        self.worker.start()
+
+    def cancel_copy(self):
+        if self.worker and self.worker.isRunning():
+            self.worker.stop()
+            self.logmsg("Cancelling...")
+
+    def on_progress(self, done, total, current):
+        if total > 0:
+            self.progress.setValue(int(done * 100 / total))
+        self.status.setText(f"{human_size(done)} / {human_size(total)}  -  {current}")
+
+    def on_finished(self, res):
+        self.btn_copy.setEnabled(True)
+        self.progress.setValue(100 if res["total"] else 0)
+        summary = (f"Done. Copied: {res['copied']}, skipped: {res['skipped']}, "
+                   f"failed: {res['failed']}, cancelled: {res['cancelled']}")
+        self.logmsg(summary)
+        self.status.setText(summary)
+        if res["errors"]:
+            for e in res["errors"][:20]:
+                self.logmsg(f"ERROR: {e}")
+        QMessageBox.information(self, "Summary", summary + ("\n\nErrors:\n" + "\n".join(res["errors"][:10]) if res["errors"] else ""))
+
+    def open_dest(self):
+        dest = self.dest_edit.text().strip()
+        if not os.path.isdir(dest):
+            QMessageBox.warning(self, "Missing", f"Folder not found: {dest}")
+            return
+        for fm in ("xdg-open", "dolphin", "nautilus", "thunar"):
+            if shutil.which(fm):
+                subprocess.Popen([fm, dest])
+                return
+        QMessageBox.warning(self, "No file manager", "No file manager found.")
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setFont(QFont("JetBrains Mono", 11))
+    w = MigrateWindow()
+    w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
