@@ -1,0 +1,34 @@
+# Maintainer: SoMaro OS
+# Calamares 3.4.2 built from source (release tarball, Qt6 + Python modules)
+pkgname=calamares
+pkgver=3.4.2
+pkgrel=1
+pkgdesc='Distribution-independent installer framework (SoMaro OS build)'
+arch=('x86_64')
+url='https://codeberg.org/Calamares/calamares'
+license=('GPL-3.0-or-later')
+depends=('kcoreaddons' 'kpmcore' 'libpwquality' 'qt6-declarative' 'qt6-svg' 'yaml-cpp' 'python' 'python-yaml' 'python-jsonschema')
+makedepends=('extra-cmake-modules' 'libglvnd' 'ninja' 'cmake' 'qt6-tools' 'qt6-translations' 'polkit-qt6' 'pybind11')
+source=("calamares-$pkgver.tar.gz::https://codeberg.org/Calamares/calamares/releases/download/v$pkgver/calamares-$pkgver.tar.gz")
+sha256sums=('733bbbb00dc9f84874bd5c22960952f317ea2537565431179fa2152b2fbfdccc')
+
+build() {
+  local _skip_modules=(dracut dracutlukscfg dummycpp dummyprocess dummypython dummypythonqt
+    initramfs initramfscfg interactiveterminal packagechooser packagechooserq services-openrc)
+  cmake -B build -S "$srcdir/$pkgname-$pkgver" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DWITH_QT6=ON \
+    -DWITH_QML=ON \
+    -DWITH_PYTHON=ON \
+    -DINSTALL_CONFIG=OFF \
+    -DBUILD_TESTING=OFF \
+    -DSKIP_MODULES="${_skip_modules[*]}" \
+    -Wno-dev
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

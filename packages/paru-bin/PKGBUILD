@@ -1,0 +1,27 @@
+# Maintainer: SoMaro OS
+# paru-bin 2.2.1 - prebuilt paru release binary (same recipe as the AUR package)
+pkgname=paru-bin
+pkgver=2.2.1
+pkgrel=1
+pkgdesc='Feature packed AUR helper (prebuilt release binary)'
+arch=('x86_64')
+url='https://github.com/Morganamilo/paru'
+license=('GPL-3.0-or-later')
+depends=('git>=2.40' 'pacman>=7.1' 'libalpm.so' 'libssl.so' 'libcrypto.so')
+conflicts=('paru')
+provides=('paru')
+backup=('etc/paru.conf')
+source=("https://github.com/Morganamilo/paru/releases/download/v$pkgver/paru-v$pkgver-x86_64.tar.zst")
+sha256sums=('dca66fdd2b7c8e0ceff1133dbf5ba552cfa486af88f807170dd9b6ca0909d745')
+
+package() {
+  cd "$srcdir"
+  install -Dm755 paru "$pkgdir/usr/bin/paru"
+  install -Dm644 paru.conf "$pkgdir/etc/paru.conf"
+  install -Dm644 man/paru.8 "$pkgdir/usr/share/man/man8/paru.8"
+  install -Dm644 man/paru.conf.5 "$pkgdir/usr/share/man/man5/paru.conf.5"
+  install -Dm644 completions/bash "$pkgdir/usr/share/bash-completion/completions/paru.bash"
+  install -Dm644 completions/fish "$pkgdir/usr/share/fish/vendor_completions.d/paru.fish"
+  install -Dm644 completions/zsh "$pkgdir/usr/share/zsh/site-functions/_paru"
+  cp -r locale "$pkgdir/usr/share/"
+}

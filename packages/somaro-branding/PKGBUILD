@@ -1,0 +1,30 @@
+# Maintainer: SoMaro OS
+# Brand art, wallpapers, Vazirmatn font, GTK themes, SDDM theme, plymouth theme.
+# Sources are harvested from the archiso profile at build time (generated art included).
+pkgname=somaro-branding
+pkgver=1.00.1
+pkgrel=1
+pkgdesc='SoMaro OS 1.00.1 Early Access - brand mark, mascot, wallpapers, themes, SDDM and splash'
+arch=('any')
+url='https://github.com/SalesmanMNRA/Somaro-Os'
+license=('MIT')
+
+package() {
+  local src="$startdir/../../profile/airootfs"
+  local repo="$startdir/../.."
+  cd "$src"
+  install -d "$pkgdir/usr/share/somaro" "$pkgdir/usr/share/wallpapers" \
+            "$pkgdir/usr/share/fonts" "$pkgdir/usr/share/plymouth/themes" \
+            "$pkgdir/usr/share/sddm/themes" "$pkgdir/usr/share/themes"
+  cp -a usr/share/somaro/. "$pkgdir/usr/share/somaro/"
+  cp -a usr/share/wallpapers/somaro "$pkgdir/usr/share/wallpapers/"
+  cp -a usr/share/fonts/vazirmatn "$pkgdir/usr/share/fonts/"
+  cp -a usr/share/plymouth/themes/somaro "$pkgdir/usr/share/plymouth/themes/"
+  cp -a usr/share/sddm/themes/somaro "$pkgdir/usr/share/sddm/themes/"
+  cp -a usr/share/themes/SoMaro-Dark usr/share/themes/SoMaro-Light "$pkgdir/usr/share/themes/"
+  install -d "$pkgdir/usr/share/somaro/art"
+  install -Dm644 "$repo/assets/somaro-mark.svg" "$pkgdir/usr/share/somaro/art/somaro-mark.svg"
+  install -Dm644 "$repo/assets/somaro-mascot.svg" "$pkgdir/usr/share/somaro/art/somaro-mascot.svg"
+  find "$pkgdir" -type d -exec chmod 755 {} +
+  find "$pkgdir" -type f -exec chmod 644 {} +
+}

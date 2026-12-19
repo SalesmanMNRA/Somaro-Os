@@ -1,0 +1,30 @@
+# Maintainer: SoMaro OS
+# Dotfiles (skeleton), desktop configs, SoMaro tools and desktop entries.
+pkgname=somaro-config
+pkgver=1.00.1
+pkgrel=1
+pkgdesc='SoMaro OS 1.00.1 Early Access - desktop configs, dotfiles and SoMaro tools'
+arch=('any')
+url='https://github.com/SalesmanMNRA/Somaro-Os'
+license=('MIT')
+depends=('somaro-branding' 'python' 'python-pyqt6' 'hyprland' 'waybar' 'wofi' 'kitty' 'mako' 'hyprlock' 'hyprpaper' 'hypridle' 'sddm' 'starship' 'neovim' 'tmux' 'lazygit' 'fastfetch' 'kitty' 'firefox' 'code')
+
+package() {
+  local src="$startdir/../../profile/airootfs"
+  cd "$src"
+  install -d "$pkgdir/usr/local/bin" "$pkgdir/usr/lib/somaro" "$pkgdir/usr/share/applications" "$pkgdir/usr/share/wayland-sessions"
+  for f in usr/local/bin/somaro-*; do
+    install -Dm755 "$f" "$pkgdir/$f"
+  done
+  cp -a usr/lib/somaro/. "$pkgdir/usr/lib/somaro/"
+  cp -a usr/share/applications/somaro-*.desktop "$pkgdir/usr/share/applications/"
+  cp -a usr/share/wayland-sessions/somaro.desktop "$pkgdir/usr/share/wayland-sessions/"
+  install -d "$pkgdir/etc/skel" "$pkgdir/etc/xdg" "$pkgdir/etc/gtk-3.0" "$pkgdir/etc/gtk-4.0"
+  cp -a etc/skel/. "$pkgdir/etc/skel/"
+  cp -a etc/xdg/. "$pkgdir/etc/xdg/"
+  cp -a etc/gtk-3.0/. "$pkgdir/etc/gtk-3.0/"
+  cp -a etc/gtk-4.0/. "$pkgdir/etc/gtk-4.0/"
+  find "$pkgdir" -type d -exec chmod 755 {} +
+  find "$pkgdir" -type f -exec chmod 644 {} +
+  find "$pkgdir/usr/local/bin" -type f -exec chmod 755 {} +
+}
