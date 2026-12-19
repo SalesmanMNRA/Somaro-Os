@@ -169,7 +169,7 @@ jobs:
         run: |
           set -eux
           cd out
-          zip -s 1900m "SoMaro 1.00.1 Early Access.zip" "out/SoMaro 1.00.1 Early Access.iso" 2>/dev/null || zip -s 1900m "SoMaro 1.00.1 Early Access.zip" "SoMaro 1.00.1 Early Access.iso"
+          zip -s 1900m "SoMaro 1.00.1 Early Access.zip" "SoMaro 1.00.1 Early Access.iso"
           ls -lh "SoMaro 1.00.1 Early Access".z*
 
       - name: Upload parts to picofile (tus)
