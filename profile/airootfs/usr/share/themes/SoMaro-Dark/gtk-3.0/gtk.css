@@ -1,0 +1,27 @@
+/* SoMaro-Dark for GTK3 */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color theme_selected_bg_color #E11D2E;
+@define-color theme_selected_fg_color #FFFFFF;
+@define-color accent_color #FFD60A;
+@define-color accent_bg_color #E11D2E;
+@define-color theme_bg_color #07070A;
+@define-color theme_fg_color #F5F5F2;
+@define-color theme_base_color #0E0E14;
+@define-color borders #1E1E26;
+
+headerbar, .titlebar {
+    background-image: none;
+    background-color: #0B0B10;
+    color: #F5F5F2;
+    border-bottom: 1px solid #1E1E26;
+    box-shadow: none;
+}
+
+selection, *:selected { background-color: #E11D2E; color: #FFFFFF; }
+button { border-radius: 8px; }
+entry { border-radius: 8px; }
+entry:focus { border-color: #FFD60A; box-shadow: 0 0 0 1px #FFD60A; }
+check:checked, radio:checked { background-color: #E11D2E; border-color: #E11D2E; }
+progressbar progress { background-color: #E11D2E; }
+levelbar block.high, levelbar block.full { background-color: #E11D2E; }

@@ -1,0 +1,23 @@
+# SoMaro OS git defaults (set your name and email with: git config --global user.name / user.email)
+[init]
+	defaultBranch = main
+[core]
+	editor = nvim
+	pager = less -FRX
+[color]
+	ui = auto
+[pull]
+	rebase = false
+[push]
+	autoSetupRemote = true
+[fetch]
+	prune = true
+[diff]
+	algorithm = histogram
+[alias]
+	st = status -sb
+	co = checkout
+	switch = switch
+	lg = log --oneline --graph --decorate -20
+	last = log -1 HEAD --stat
+	unstage = reset HEAD --

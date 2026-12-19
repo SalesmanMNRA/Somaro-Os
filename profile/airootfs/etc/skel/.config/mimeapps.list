@@ -1,0 +1,17 @@
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/ftp=firefox.desktop
+text/plain=code.desktop
+application/json=code.desktop
+application/x-shellscript=code.desktop
+text/x-python=code.desktop
+text/x-csrc=code.desktop
+text/markdown=code.desktop
+
+[Added Associations]
+text/plain=code.desktop;vim.desktop;
+text/html=firefox.desktop;
+application/json=code.desktop;

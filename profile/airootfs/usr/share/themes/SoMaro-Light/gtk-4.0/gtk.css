@@ -1,0 +1,19 @@
+/* SoMaro-Light for GTK4 */
+@define-color accent_color #B88A00;
+@define-color accent_bg_color #D81E2C;
+@define-color accent_fg_color #FFFFFF;
+@define-color window_bg_color #F4F1EA;
+@define-color window_fg_color #17171B;
+@define-color view_bg_color #FFFFFF;
+@define-color view_fg_color #17171B;
+@define-color headerbar_bg_color #F4F1EA;
+@define-color headerbar_fg_color #17171B;
+@define-color popover_bg_color #FFFFFF;
+@define-color card_bg_color #FFFFFF;
+@define-color sidebar_bg_color #EFEBE2;
+@define-color sidebar_fg_color #17171B;
+@define-color borders #DAD6CE;
+
+headerbar { background-color: #F4F1EA; border-bottom: 1px solid #DAD6CE; box-shadow: none; }
+button { border-radius: 8px; }
+entry { border-radius: 8px; }

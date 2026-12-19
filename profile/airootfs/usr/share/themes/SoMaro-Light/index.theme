@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=SoMaro-Light
+Comment=SoMaro OS light theme: warm white, soft grey, red line art
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=SoMaro-Light
+MetacityTheme=SoMaro-Light
+IconTheme=Adwaita
+CursorTheme=Adwaita
+ButtonLayout=menu:close

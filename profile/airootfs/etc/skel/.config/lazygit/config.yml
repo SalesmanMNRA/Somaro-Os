@@ -1,0 +1,36 @@
+gui:
+  theme:
+    activeBorderColor:
+      - "#E11D2E"
+      - bold
+    inactiveBorderColor:
+      - "#3A3A46"
+    searchingActiveBorderColor:
+      - "#FFD60A"
+      - bold
+    optionsTextColor:
+      - "#FFD60A"
+    selectedLineBgColor:
+      - "#1A1A22"
+    selectedRangeBgColor:
+      - "#1A1A22"
+    cherryPickedCommitBgColor:
+      - "#E11D2E"
+    cherryPickedCommitFgColor:
+      - "#FFFFFF"
+    unstagedChangesColor:
+      - "#E11D2E"
+    defaultFgColor:
+      - "#F5F5F2"
+  authorColors:
+    "*": "#FFD60A"
+  border: rounded
+  showFileTree: true
+  showRandomTip: false
+git:
+  autoFetch: true
+  autoRefresh: true
+  branchLogCmd: "git log --graph --color=always --abbrev-commit --decorate --date=relative --pretty=medium {{branchName}} --"
+update:
+  method: never
+confirmOnQuit: false

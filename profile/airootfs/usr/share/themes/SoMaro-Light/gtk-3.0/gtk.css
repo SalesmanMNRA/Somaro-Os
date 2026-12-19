@@ -1,0 +1,26 @@
+/* SoMaro-Light for GTK3 */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+
+@define-color theme_selected_bg_color #D81E2C;
+@define-color theme_selected_fg_color #FFFFFF;
+@define-color accent_color #B88A00;
+@define-color accent_bg_color #D81E2C;
+@define-color theme_bg_color #F4F1EA;
+@define-color theme_fg_color #17171B;
+@define-color theme_base_color #FFFFFF;
+@define-color borders #DAD6CE;
+
+headerbar, .titlebar {
+    background-image: none;
+    background-color: #F4F1EA;
+    color: #17171B;
+    border-bottom: 1px solid #DAD6CE;
+    box-shadow: none;
+}
+
+selection, *:selected { background-color: #D81E2C; color: #FFFFFF; }
+button { border-radius: 8px; }
+entry { border-radius: 8px; }
+entry:focus { border-color: #B88A00; box-shadow: 0 0 0 1px #B88A00; }
+check:checked, radio:checked { background-color: #D81E2C; border-color: #D81E2C; }
+progressbar progress { background-color: #D81E2C; }

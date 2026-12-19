@@ -1,0 +1,41 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+palette = "somaro"
+add_newline = false
+
+format = "$directory$git_branch$git_status$python$nodejs$character"
+
+[palettes.somaro]
+black = "#07070A"
+grey = "#9A9AA3"
+white = "#F5F5F2"
+red = "#E11D2E"
+yellow = "#FFD60A"
+
+[character]
+success_symbol = "[❯](bold yellow)"
+error_symbol = "[❯](bold red)"
+
+[directory]
+style = "bold white"
+truncation_length = 3
+truncate_to_repo = true
+format = "[ $path ]($style)[$read_only]($read_only_style) "
+
+[git_branch]
+symbol = " "
+style = "bold red"
+format = "on [$symbol$branch]($style) "
+
+[git_status]
+style = "bold yellow"
+format = "[$all_status]($style) "
+
+[python]
+symbol = "py "
+style = "yellow"
+format = "[$symbol$version]($style) "
+
+[nodejs]
+symbol = "node "
+style = "red"
+format = "[$symbol$version]($style) "

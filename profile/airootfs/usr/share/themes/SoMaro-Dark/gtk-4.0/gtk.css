@@ -1,0 +1,20 @@
+/* SoMaro-Dark for GTK4 */
+@define-color accent_color #FFD60A;
+@define-color accent_bg_color #E11D2E;
+@define-color accent_fg_color #FFFFFF;
+@define-color window_bg_color #07070A;
+@define-color window_fg_color #F5F5F2;
+@define-color view_bg_color #0E0E14;
+@define-color view_fg_color #F5F5F2;
+@define-color headerbar_bg_color #0B0B10;
+@define-color headerbar_fg_color #F5F5F2;
+@define-color popover_bg_color #101017;
+@define-color card_bg_color #101017;
+@define-color sidebar_bg_color #0A0A0F;
+@define-color sidebar_fg_color #F5F5F2;
+@define-color borders #1E1E26;
+
+headerbar { background-color: #0B0B10; border-bottom: 1px solid #1E1E26; box-shadow: none; }
+button { border-radius: 8px; }
+entry { border-radius: 8px; }
+progressbar > trough > progress { background-color: #E11D2E; }
