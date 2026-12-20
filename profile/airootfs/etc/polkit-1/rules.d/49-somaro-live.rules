@@ -1,0 +1,5 @@
+polkit.addRule(function(action, subject) {
+    if (subject.user == "somaro") {
+        return polkit.Result.YES;
+    }
+});
