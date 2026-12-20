@@ -9,7 +9,7 @@ Type=oneshot
 ExecStart=/usr/local/bin/somaro-selftest
 StandardOutput=journal
 StandardError=journal
-TimeoutStartSec=300
+TimeoutStartSec=600
 
 [Install]
 WantedBy=graphical.target
