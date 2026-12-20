@@ -6,7 +6,7 @@ SERIAL=/dev/ttyS0; SHOTDIR=/tmp/somaro-shots; mkdir -p "$SHOTDIR"
 say(){ printf '%s\n' "$*" > "$SERIAL"; printf '%s\n' "$*"; }
 export XDG_RUNTIME_DIR=/run/user/1000
 HIS=""
-for i in $(seq 1 180); do
+for i in $(seq 1 60); do
  [ -d "$XDG_RUNTIME_DIR/hypr" ] || { sleep 1; continue; }
  HIS=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
  [ -n "$HIS" ] && export HYPRLAND_INSTANCE_SIGNATURE="$HIS" && hyprctl monitors >/dev/null 2>&1 && break
@@ -74,12 +74,16 @@ say "SOMARO_MARKER kitty"
 sleep 2
 # calamares
 say "SOMARO_MARKER calamares_dispatch"
-hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer" >/dev/null 2>&1 || true
-for i in $(seq 1 30); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+say "calamares binary: $(which calamares 2>&1) $(calamares --version 2>&1 | head -1)"
+say "polkit agents: $(pgrep -a polkit 2>/dev/null || echo none)"
+hyprctl dispatch exec "env DISPLAY=:0 XDG_CURRENT_DESKTOP=Hyprland QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer" >/dev/null 2>&1 || true
+for i in $(seq 1 15); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
 if ! hyprctl clients -j 2>/dev/null | grep -qi calamares; then
  say "calamares not opened via dispatch; trying runuser fallback"
- runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
- for i in $(seq 1 40); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 DISPLAY=:0 XDG_CURRENT_DESKTOP=Hyprland QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
+ for i in $(seq 1 20); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+ say "calamares wait done; clients: $(hyprctl clients -j 2>/dev/null | tr -d '\n')"
+ say "calamares-launch.log: $(cat /tmp/calamares-launch.log 2>/dev/null)"
 fi
 sleep 5
 hyprctl dispatch focuswindow class:calamares >/dev/null 2>&1 || true
