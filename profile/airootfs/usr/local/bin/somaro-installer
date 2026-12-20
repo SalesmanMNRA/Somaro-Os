@@ -1,30 +1,19 @@
 #!/usr/bin/env bash
-# SoMaro OS installer launcher (Calamares 3.4.2)
+# Launch the Calamares installer in the live session.
 set -u
 LOG=/tmp/somaro-installer.log
 : > "$LOG"
-export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
-if [ ! -e /etc/somaro-live ]; then
-    echo "SoMaro OS is already installed on this computer." | tee -a "$LOG"
-    exit 0
-fi
-run_one() {
-    local method="$1"; shift
-    echo "trying $method: $*" >> "$LOG"
-    "$@" >>"$LOG" 2>&1
-    local rc=$?
-    echo "$method exit_code=$rc" >> "$LOG"
-    return $rc
-}
-if run_one pkexec pkexec calamares "$@"; then
-    echo "used=pkexec" >> "$LOG"
-    exit 0
-fi
-if run_one sudo sudo -n calamares "$@"; then
-    echo "used=sudo" >> "$LOG"
-    exit 0
-fi
-run_one direct calamares "$@"
-rc=$?
-echo "used=direct exit_code=$rc" >> "$LOG"
-exit $rc
+uid=$(id -u)
+export XDG_RUNTIME_DIR=/run/user/$uid
+export WAYLAND_DISPLAY=$(basename "$(ls /run/user/$uid/wayland-* 2>/dev/null | head -1)")
+export QT_QPA_PLATFORM=wayland
+export LIBGL_ALWAYS_SOFTWARE=1
+export QT_QUICK_BACKEND=software
+ENV_VARS="XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=$QT_QPA_PLATFORM LIBGL_ALWAYS_SOFTWARE=$LIBGL_ALWAYS_SOFTWARE QT_QUICK_BACKEND=$QT_QUICK_BACKEND"
+# try pkexec first, then sudo -n, then direct
+pkexec env $ENV_VARS calamares >>"$LOG" 2>&1
+echo "pkexec exit: $?" >>"$LOG"
+sudo -n env $ENV_VARS calamares >>"$LOG" 2>&1
+echo "sudo exit: $?" >>"$LOG"
+env $ENV_VARS calamares >>"$LOG" 2>&1
+echo "direct exit: $?" >>"$LOG"
