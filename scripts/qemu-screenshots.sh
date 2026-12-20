@@ -237,4 +237,95 @@ for gname in kitty calamares; do
     exit 1
   fi
   if awk -v s="$gsd" 'BEGIN{exit !(s+0<=2.0)}'; then
-    echo "FAIL: $gname grim stddev=$gsd (ne
+    echo "FAIL: $gname grim stddev=$gsd (need >2.0)"
+    exit 1
+  fi
+done
+
+# verify required screenshots exist and are valid
+for name in desktop sddm-login; do
+  if [ ! -f "$OUTDIR/$name.png" ]; then
+    echo "FAIL: missing screenshot $name.png"
+    exit 1
+  fi
+  w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
+  minw=800
+  if [ "$w" -lt "$minw" ]; then
+    echo "FAIL: screenshot $name.png too small (width=$w)"
+    exit 1
+  fi
+  sd=$(identify -format '%[fx:standard_deviation]' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
+  if awk -v s="$sd" 'BEGIN{exit (s+0 < 5)}'; then
+    echo "FAIL: screenshot $name.png appears blank (stddev=$sd)"
+    exit 1
+  fi
+done
+if [ -f "$OUTDIR/grub.png" ]; then
+  w=$(identify -format '%w" "$OUTDIR/grub.png" 2>/dev/null || echo 0)
+  if [ "$w" -lt 640 ]; then
+    echo "FAIL: screenshot grub.png too small (width=$w)"
+    exit 1
+  fi
+fi
+
+# strict content checks on cropped images (crop top 48px)
+python3 - "$OUTDIR" <<'PY'
+import sys, os
+From PIL import Image
+dir=sys.argv[1]
+def load(n): return Image.open(os.path.join(dir,n)).convert("RGB")
+def crop(im):
+    w,h=im.size; return im.crop((0,48,w,h))
+def stddev(vals):
+    m=sum(vals)/len(vals); return (sum((v-m)**2 for v in vals)/len(vals))**0.5
+def diffpx(a,b):
+    w,h=a.size; n=0
+    for y in range(h):
+        for x in range(w):
+            if a.getpixel((x,y))!=b.getpixel((x,y)):
+                n+=1
+    return n
+desktop_orig = load("desktop.png")
+desktop = crop(desktop_orig)
+sddm = crop(load("sddm-login.png"))
+w,h = desktop_orig.size
+
+flat = os.environ.get("DESKTOP_FLAT") == "1"
+if not flat:
+    # desktop: red error bar in top 120px
+    red=0
+    for y in range(min(120,h)):
+        for x in range(w):
+            r,g,b=desktop_orig.getpixel((x,y))
+            if r>180 and g<90 and b<90: red+=1
+    if red>0:
+        print("FAIL: desktop red config-error bar pixels=%d"%red); sys.exit(1)
+
+    # wallpaper centre 25%: stddev > 12 and >=2000 red-glow pixels
+    cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
+    rs=[];gs=[];bs=[]
+    redglow=0
+    for y in range(cy0,cy1):
+        for x in range(cx0,cx1):
+            r,g,b=desktop_orig.getpixel((x,y))
+            rs.append(r);gs.append(g);bs.append(b)
+            if r>60 and r>g+20 and r>b+15:
+                redglow+=1
+    rsd=stddev(rs); gsd=stddev(gs); bsd=stddev(bs)
+    if rsd < 12:
+        print("FAIL: desktop wallpaper stddev=%.2f (need >12)"%rsd); sys.exit(1)
+    if redglow < 2000:
+        print("FAIL: desktop wallpaper red glow pixels=%d (need >=2000)"%redglow); sys.exit(1)
+
+    # hyprpaper listactive must mention somaro-dark-glass.png
+    serial=open(os.path.join(dir,"qemu-serial.log")).read()
+    if "somaro-dark-glass.png" not in serial:
+        print("FAIL: hyprpaper listactive does not mention somaro-dark-glass.png"); sys.exit(1)
+
+# sddm: diff > 200000
+ds=diffpx(desktop,sddm)
+if ds < 200000:
+    print("FAIL: sddm too similar to desktop (diff=%d)"%ds); sys.exit(1)
+
+if flat:
+    print("desktop: FL
