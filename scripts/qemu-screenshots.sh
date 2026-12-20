@@ -46,9 +46,9 @@ sleep 8; shoot grub
 # splash (Plymouth); captured opportunistically
 sleep 20; shoot splash
 # desktop after session is up (autologin)
-sleep 80; shoot desktop
+sleep 7; shoot desktop
 # let the session settle before driving it
-sleep 15
+sleep 30
 
 # open kitty via SUPER+RETURN and screenshot it
 sendkey "super_l-ret"
