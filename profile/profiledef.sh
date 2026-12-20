@@ -20,7 +20,7 @@ airootfs_image_type="squashfs"
 airootfs_image_tool_options=('-comp' 'zstd' '-Xcompression-level' '3' '-b' '1M')
 bootstrap_tarball_compression=()
 # quiet + plymouth splash for the SoMaro boot screen
-kernel_params_x86_64="quiet splash loglevel=3 nowatchdog"
+kernel_params_x86_64="quiet splash loglevel=3 nowatchdog console=ttyS0,115200"
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/etc/gshadow"]="0:0:400"
