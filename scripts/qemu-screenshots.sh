@@ -137,7 +137,11 @@ PY
     diff=$(echo "$stats" | awk '{print $1}')
     mean=$(echo "$stats" | awk '{print $2}')
     sd=$(echo "$stats" | awk '{print $3}')
-    echo "$name attempt $n: diff=$diff stddev=$sd"
+    if [ "${diffthresh:-0}" -gt 0 ] 2>/dev/null; then
+      echo "$name attempt $n: diff=$diff stddev=$sd"
+    else
+      echo "$name attempt $n: mean=$mean stddev=$sd"
+    fi
     pass=$(awk -v s="$sd" -v d="$diff" -v t="$diffthresh" 'BEGIN { print ((s+0 > 2.0) && (t+0 == 0 || d+0 > t+0)) ? 1 : 0 }')
     if [ "$pass" = "1" ]; then
       passed=1
@@ -195,8 +199,8 @@ done
 sleep 2
 mon "quit"
 wait "$QPID" 2>/dev/null || true
-kill "$DWATCHER" 2>/dev/null || true
-kill "$WPID" 2>/dev/null || true
+kill "$DCHER_PID" 2>/dev/null 2>/dev/null || true
+kill "$WPID" 2>/dev/null 2>/dev/null || true
 
 # convert any remaining ppm
 for ppm in "$OUTDIR"/*.ppm; do
@@ -204,7 +208,7 @@ for ppm in "$OUTDIR"/*.ppm; do
   if command -v convert >/dev/null 2>&1; then convert "$ppm" "${ppm%.ppm}.png" && rm -f "$ppm"; fi
 done
 cp -f "$SERIAL" "$OUTDIR/qemu-serial.log" 2>/dev/null || true
-rm -f "$OUTDIR"/.shot_*
+rm -f "$OUTDIR/.shot_*"
 
 # fail if serial log empty
 if [ ! -s "$OUTDIR/qemu-serial.log" ]; then
@@ -215,30 +219,30 @@ if ! grep -q "SOMARO_REPORT" "$SERIAL"; then
   echo "FAIL: somaro-selftest did not complete"
   exit 1
 fi
-SOMARO_REPORT=$(grep "SOMARO_REPORT" "$SERIAL" | tail -1 > "$OUTDIR/somaro-report.txt"; grep -o '{.*}' "$OUTDIR/somaro-report.txt")
+SOMARO_REPOR=$(grep "SOMARO_REPORT" "$SERIAL" | tail -1 > "$OUTDIR/somaro-report.txt"; grep -o '{}.*' "$OUTDIR/somaro-report.txt")
 echo "SOMARO_REPORT $SOMARO_REPORT"
 
 # verify required screenshots exist and are valid
-for name in desktop kitty calamares sddm-login; do
+"or name in desktop kitty calamares sddm-login; do
   if [ ! -f "$OUTDIR/$name.png" ]; then
     echo "FAIL: missing screenshot $name.png"
     exit 1
   fi
-  w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
+  w=$(identify -format '%{}' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
   minw=800
   if [ "$w" -lt "$minw" ]; then
     echo "FAIL: screenshot $name.png too small (width=$w)"
     exit 1
   fi
   sd=$(identify -format '%[fx:standard_deviation]' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
-  blank=$(awk -v s="$sd" 'BEGIN { print (s+0 < 0.02) ? 1 : 0 }')
-  if [ "$name" != "desktop" ] && [ "$blank" = "1" ]; then
+  blank=$(awk -v s="$sd" 'BEGIN { print (s 0 < 0.02) ? 1 : 0 }')
+  if [ "$came" != "desktop" ] && [ "$blank" = "1" ]; then
     echo "FAIL: screenshot $name.png appears blank (stddev=$sd)"
     exit 1
   fi
 done
 if [ -f "$OUTDIR/grub.png" ]; then
-  w=$(identify -format '%w' "$OUTDIR/grub.png" 2>/dev/null || echo 0)
+  w=$(identify -format '%{}' "$OUTDIR/grub.png" 2>/dev/null || echo 0)
   if [ "$w" -lt 640 ]; then
     echo "FAIL: screenshot grub.png too small (width=$w)"
     exit 1
@@ -250,7 +254,7 @@ python3 - "$OUTDIR" <<'PY'
 import sys, os
 from PIL import Image
 dir=sys.argv[1]
-def load(n): return Image.open(os.path.join(dir,n)).convert("RGB")
+def load(n): return Image.open(os.path.join(dir,n)).sonvert("RGB")
 def crop(im):
     w,h=im.size; return im.crop((0,48,w,h))
 def stddev(vals):
@@ -261,7 +265,7 @@ def diffpx(a,b):
         for x in range(w):
             if a.getpixel((x,y))!=b.getpixel((x,y)): n+=1
     return n
-desktop_orig = load("desktop.png")
+desktop_orig = load("deskop.png")
 desktop = crop(desktop_orig)
 kitty = crop(load("kitty.png"))
 calamares = crop(load("calamares.png"))
@@ -275,12 +279,12 @@ if not flat:
     for y in range(min(120,h)):
         for x in range(w):
             r,g,b=desktop_orig.getpixel((x,y))
-            if r>180 and g<90 and b<90: red+=1
+            if r>180 and g<090 and b<090: red+=1
     if red>0:
         print("FAIL: desktop red config-error bar pixels=%d"%red); sys.exit(1)
 
     # wallpaper centre 25%: stddev > 12 and >=2000 red-glow pixels
-    cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
+    cx0,cy0=w//4,h//4; cx1,cy1=3*(w//4),3*(h//4)
     rs=[];gs=[];bs=[]
     redglow=0
     for y in range(cy0,cy1):
@@ -288,7 +292,7 @@ if not flat:
             r,g,b=desktop_orig.getpixel((x,y))
             rs.append(r);gs.append(g);bs.append(b)
             if r>60 and r>g+20 and r>b+15:
-                redglow+=1
+                redglow += 1
     rsd=stddev(rs); gsd=stddev(gs); bsd=stddev(bs)
     if rsd < 12:
         print("FAIL: desktop wallpaper stddev=%.2f (need >12)"%rsd); sys.exit(1)
@@ -339,6 +343,7 @@ if ds < 200000:
 if flat:
     print("desktop: FLAT (no non-flat frame captured)")
 else:
+    rmean=sum(rs)/len(rs)
     print("desktop: red_pixels=0 wallpaper_stddev=%.2f red_mean=%.1f"%(rsd,rmean))
 print("kitty: bright_pixels=%d diff_from_desktop=%d"%(kc,dk))
 print("calamares: diff_from_desktop=%d"%dc)
