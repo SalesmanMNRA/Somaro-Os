@@ -74,4 +74,17 @@ say "SOMARO_MARKER kitty"
 sleep 2
 # calamares
 say "SOMARO_MARKER calamares_dispatch"
-hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWAR
+hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer" >/dev/null 2>&1 || true
+for i in $(seq 1 30); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+if ! hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+ say "calamares not opened via dispatch; trying runuser fallback"
+ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
+ for i in $(seq 1 40); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+fi
+sleep 5
+hyprctl dispatch focuswindow class:calamares >/dev/null 2>&1 || true
+sleep 2
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-calamares.png 2>/dev/null || grim /tmp/shot-calamares.png 2>/dev/null || true
+cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
+say "installer log: $(cat /tmp/somaro-installer.log 2>/dev/null)"
+say "cal
