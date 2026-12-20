@@ -1,1 +1,40 @@
-PLACEHOLDER
+name: Build SoMaro OS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: somaro-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
+    timeout-minutes: 400
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          rm -rf /var/cache/pacman/pkg/* 2>/dev/null || true
+          rm -rf /tmp/* 2>/dev/null || true
+
+      - name: Install build tools
+        run: |
+          set -eux
+          pacman -Sy --noconfirm >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet \
+            base-devel archiso squashfs-tools libisoburn git python python-pillow \
+            z-std zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
+            cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg \
+            polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema \
+            ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
