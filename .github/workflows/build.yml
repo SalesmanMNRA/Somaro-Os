@@ -232,6 +232,7 @@ jobs:
           python3 scripts/upload-picofile.py out/*.part*.zip
 
       - name: Final summary
+        if: always()
         run: |
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
