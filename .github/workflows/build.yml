@@ -230,6 +230,15 @@ jobs:
           set -eux
           python3 scripts/upload-picofile.py out/*.part*.zip
 
+      - name: Final summary
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "FINAL ISO SIZE: $(stat -c%s "$ISO") bytes"
+          echo "FINAL ISO SHA256: $(sha256sum "$ISO" | awk '{print $1}')"
+          echo "PARTS:"
+          cat out/picofile-links.txt
+
       - name: Upload picofile links artifact
         uses: actions/upload-artifact@v4
         with:

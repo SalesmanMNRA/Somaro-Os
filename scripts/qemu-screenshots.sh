@@ -19,7 +19,20 @@ QPID=$!
 mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:"$MON" 2>/dev/null || true; }
 for i in $(seq 1 30); do [ -S "$MON" ] && break; sleep 1; done
 sendkey() { mon "sendkey $1"; sleep 0.4; }
-type_text() { local t="$1"; local i; for ((i=0;i<${#t};i++)); do sendkey "${t:$i:1}"; done; }
+type_text() {
+  local t="$1" i ch
+  for ((i=0;i<${#t};i++)); do
+    ch="${t:$i:1}"
+    case "$ch" in
+      " ") sendkey "spc" ;;
+      "/") sendkey "slash" ;;
+      ".") sendkey "dot" ;;
+      "-") sendkey "minus" ;;
+      "_") sendkey "shift-minus" ;;
+      *) sendkey "$ch" ;;
+    esac
+  done
+}
 shoot() {
   local name="$1"
   mon "screendump $OUTDIR/$name.ppm"
@@ -34,12 +47,7 @@ sleep 6; shoot grub
 sleep 20; shoot splash
 # desktop after session is up (autologin)
 sleep 70; shoot desktop
-# open kitty via SUPER+RETURN
-sendkey "super_l-ret"
-sleep 6; shoot kitty
-# close kitty
-sendkey "super_l-q"
-sleep 2
+
 # open calamares via wofi
 sendkey "super_l-d"
 sleep 3
@@ -47,9 +55,22 @@ type_text "calamares"
 sleep 1
 sendkey "ret"
 sleep 18; shoot calamares-welcome
-# exit to SDDM login screen
-sendkey "super_l-shift-q"
+# close calamares
+sendkey "super_l-q"
+sleep 2
+
+# open kitty via SUPER+RETURN and screenshot it
+sendkey "super_l-ret"
+sleep 6; shoot kitty
+
+# disable autologin and restart sddm to capture the real login screen
+type_text "sudo rm /etc/sddm.conf.d/10-somaro.conf"
+sendkey "ret"
+sleep 1
+type_text "sudo systemctl restart sddm"
+sendkey "ret"
 sleep 12; shoot sddm-login
+
 # cleanup
 sleep 3
 mon "quit"
@@ -85,5 +106,23 @@ for name in grub splash desktop kitty calamares-welcome sddm-login; do
     echo "FAIL: screenshot $name.png too small or unreadable (width=${w})"
     exit 1
   fi
+  sd=$(identify -format '%[fx:standard_deviation]' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
+  blank=$(awk -v s="$sd" 'BEGIN { print (s+0 < 0.02) ? 1 : 0 }')
+  if [ "$blank" = "1" ]; then
+    echo "FAIL: screenshot $name.png appears blank (stddev=$sd)"
+    exit 1
+  fi
 done
-echo "all required screenshots captured"
+
+# verify screenshots are not duplicates of the desktop
+for name in kitty calamares-welcome sddm-login; do
+  diffpx=$(compare -metric AE "$OUTDIR/desktop.png" "$OUTDIR/$name.png" null: 2>&1 || true)
+  n=$(echo "$diffpx" | grep -oE '[0-9]+' | head -1)
+  n=${n:-0}
+  if [ "$n" -lt 1000 ]; then
+    echo "FAIL: screenshot $name.png is identical (or near-identical) to desktop.png (diff pixels=$n)"
+    exit 1
+  fi
+done
+
+echo "all required screenshots captured and distinct"

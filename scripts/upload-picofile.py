@@ -99,10 +99,13 @@ def upload(path):
 
 def main():
     links = []
+    details = []
     for path in sys.argv[1:]:
         for attempt in range(3):
             try:
-                links.append(upload(path))
+                link = upload(path)
+                links.append(link)
+                details.append((os.path.basename(path), os.path.getsize(path), link))
                 break
             except Exception as e:
                 print("attempt %d failed for %s: %s" % (attempt + 1, path, e), file=sys.stderr, flush=True)
@@ -111,8 +114,10 @@ def main():
                 time.sleep(10)
     outdir = os.path.dirname(os.path.abspath(sys.argv[1]))
     with open(os.path.join(outdir, "picofile-links.txt"), "w") as f:
-        f.write("\n".join(links) + "\n")
+        for name, size, link in details:
+            f.write("%s %d %s\n" % (name, size, link))
 
 
 if __name__ == "__main__":
     main()
+PY
