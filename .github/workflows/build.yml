@@ -211,6 +211,20 @@ jobs:
           python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
           ls -lh out/*.part*.zip
 
+      - name: Write final summary file
+        if: always()
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          mkdir -p tests/screenshots
+          {
+            echo "ISO size: $(stat -c%s "$ISO") bytes"
+            echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
+            echo "Run number: ${GITHUB_RUN_NUMBER}"
+            echo "Commit: ${GITHUB_SHA}"
+          } > tests/screenshots/FINAL_SUMMARY.txt
+          cat tests/screenshots/FINAL_SUMMARY.txt
+
       - name: Upload screenshots artifact
         if: always()
         uses: actions/upload-artifact@v4
