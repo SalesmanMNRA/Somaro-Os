@@ -1,1 +1,26 @@
-CONTENT_PLACEHOLDER
+#!/usr/bin/env bash
+set -u
+[ -c /dev/ttyS0 ] || exit 0
+systemd-detect-virt -q || exit 0
+SERIAL=/dev/ttyS0; SHOTDIR=/tmp/somaro-shots; mkdir -p "$SHOTDIR"
+say(){ printf '%s\n' "$*" > "$SERIAL"; printf '%s\n' "$*"; }
+export XDG_RUNTIME_DIR=/run/user/1000
+HIS=""
+for i in $(seq 1 180); do
+ [ -d "$XDG_RUNTIME_DIR/hypr" ] || { sleep 1; continue; }
+ HIS=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+ [ -n "$HIS" ] && export HYPRLAND_INSTANCE_SIGNATURE="$HIS" && hyprctl monitors >/dev/null 2>&1 && break
+ sleep 1
+done
+[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && { say "SOMARO_FAIL no hypr"; exit 1; }
+for i in $(seq 1 60); do pgrep -x plymouthd >/dev/null 2>&1 || pgrep -f plymouthd >/dev/null 2>&1 || break; sleep 1; done
+sleep 5
+say "pgrep hyprpaper: $(pgrep -a hyprpaper || echo none)"
+grimshot(){ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim "$1" 2>/dev/null || grim "$1" 2>/dev/null || true; }
+for i in $(seq 1 30); do hyprctl hyprpaper listactive 2>/dev/null | grep -q . && break; sleep 1; done
+say "pacman -Ql somaro-branding | grep -E 'sddm|themes|wallpapers' | head -20:"
+say "$(pacman -Ql somaro-branding 2>/dev/null | grep -E 'sddm|themes|wallpapers' | head -20)"
+say "ls -l /usr/share/sddm/themes/somaro:"
+say "$(ls -l /usr/share/sddm/themes/somaro 2>&1)"
+MONNAME=$(hyprctl -j monitors 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["name"])' 2>/dev/null)
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAN
