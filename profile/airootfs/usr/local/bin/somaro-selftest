@@ -56,4 +56,22 @@ fi
 sleep 3
 hyprctl dispatch focuswindow class:kitty >/dev/null 2>&1 || true
 sleep 2
-runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 g
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-kitty.png 2>/dev/null || grim /tmp/shot-kitty.png 2>/dev/null || true
+cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
+say "kitty launch log: $(cat /tmp/kitty-launch.log 2>/dev/null)"
+KD=$(imgdiff /tmp/shot-kitty.png /tmp/base-desktop.png)
+KDIFF=$(echo "$KD" | awk '{print $1}'); KSD=$(echo "$KD" | awk '{print $2}')
+say "GRIM_DIFF kitty: diff=$KDIFF stddev=$KSD"
+if [ "${KDIFF:-0}" -le 20000 ] 2>/dev/null || awk -v s="$KSD" 'BEGIN{exit !(s+0<=2.0)}'; then
+ say "hyprctl -j monitors: $(hyprctl -j monitors 2>/dev/null | tr -d '\n')"
+ say "hyprctl -j activeworkspace: $(hyprctl -j activeworkspace 2>/dev/null | tr -d '\n')"
+ say "hyprctl -j clients: $(hyprctl -j clients 2>/dev/null | tr -d '\n')"
+ say "ls -l /tmp/shot-kitty.png: $(ls -l /tmp/shot-kitty.png 2>&1)"
+ say "FAIL: kitty grim shot equals baseline (diff=$KDIFF)"
+ exit 1
+fi
+say "SOMARO_MARKER kitty"
+sleep 2
+# calamares
+say "SOMARO_MARKER calamares_dispatch"
+hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWAR
