@@ -22,8 +22,8 @@ strings:
     releaseNotesUrl:     https://github.com/SalesmanMNRA/Somaro-Os/releases
     donateUrl:           https://github.com/SalesmanMNRA/Somaro-Os
 images:
-    productIcon:         "logo.png"
-    productLogo:         "logo.png"
+    productIcon:         ""
+    productLogo:         ""
     productWelcome:      "welcome.png"
 style:
     SidebarBackground:        "#07070A"
