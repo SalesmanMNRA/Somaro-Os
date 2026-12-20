@@ -109,4 +109,17 @@ say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
 say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
 sleep 2
 grimshot "$SHOTDIR/sddm-login.png"
-cp -f /
+cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
+cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
+say "shot files: $(ls -l /tmp/shot-*.png /tmp/base-desktop.png 2>&1)"
+for f in desktop kitty calamares sddm-login; do
+ img="$SHOTDIR/$f.png"
+ [ -f "$img" ] || { say "GRIM_DIFF $f: missing"; continue; }
+ RES=$(imgdiff "$img" /tmp/base-desktop.png)
+ say "GRIM_DIFF $f: diff=$(echo "$RES" | awk '{print $1}') stddev=$(echo "$RES" | awk '{print $2}')"
+done
+HPMARKER=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
+JSON=$(printf '{"hyprland_instance":"%s","hyprpaper_active":"%s","screenshots":["desktop.png","kitty.png","calamares.png","sddm-login.png"]}' "$HYPRLAND_INSTANCE_SIGNATURE" "$HPMARKER")
+echo "$JSON" > /tmp/somaro-report.json
+say "SOMARO_REPORT $JSON"
+exit 0
