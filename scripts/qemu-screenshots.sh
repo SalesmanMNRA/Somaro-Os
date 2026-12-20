@@ -48,20 +48,18 @@ sleep 20; shoot splash
 # desktop after session is up (autologin)
 sleep 70; shoot desktop
 
-# open calamares via wofi
-sendkey "super_l-d"
-sleep 4
-type_text "Install"
-sleep 1
+# open kitty via SUPER+RETURN and screenshot it
+sendkey "super_l-ret"
+sleep 6; shoot kitty
+
+# launch calamares installer from the terminal
+sleep 2
+type_text "somaro-installer"
 sendkey "ret"
 sleep 24; shoot calamares-welcome
 # close calamares
 sendkey "super_l-q"
 sleep 2
-
-# open kitty via SUPER+RETURN and screenshot it
-sendkey "super_l-ret"
-sleep 6; shoot kitty
 
 # disable autologin and restart sddm to capture the real login screen
 type_text "sudo rm /etc/sddm.conf.d/10-somaro.conf"
