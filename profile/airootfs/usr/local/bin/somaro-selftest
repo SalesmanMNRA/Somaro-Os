@@ -23,4 +23,103 @@ say "$(pacman -Ql somaro-branding 2>/dev/null | grep -E 'sddm|themes|wallpapers'
 say "ls -l /usr/share/sddm/themes/somaro:"
 say "$(ls -l /usr/share/sddm/themes/somaro 2>&1)"
 MONNAME=$(hyprctl -j monitors 2>/dev/null | python3 -c 'import json,sys;print(json.load(sys.stdin)[0]["name"])' 2>/dev/null)
-runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAN
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim -o "$MONNAME" /tmp/base-desktop.png 2>/dev/null || grim -o "$MONNAME" /tmp/base-desktop.png 2>/dev/null || true
+imgdiff(){ python3 - "$1" "$2" <<'PY'
+import sys
+from PIL import Image
+try:
+ a=Image.open(sys.argv[1]).convert("RGB"); b=Image.open(sys.argv[2]).convert("RGB")
+except Exception:
+ print("0 0.0000"); sys.exit(0)
+if a.size!=b.size: print("0 0.0000"); sys.exit(0)
+w,h=a.size; n=0; v=[]
+for y in range(h):
+ for x in range(w):
+  if a.getpixel((x,y))!=b.getpixel((x,y)): n+=1
+  r,g,bb=a.getpixel((x,y)); v.append((r+g+bb)/3.0)
+m=sum(v)/len(v); sd=(sum((x-m)**2 for x in v)/len(v))**0.5
+print("%d %.4f"%(n,sd))
+PY
+}
+say "SOMARO_MARKER desktop"
+sleep 2
+grimshot "$SHOTDIR/desktop.png"
+# kitty
+say "SOMARO_MARKER kitty_dispatch"
+hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 kitty" >/dev/null 2>&1 || true
+for i in $(seq 1 15); do hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"' && break; sleep 1; done
+if ! hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"'; then
+ say "kitty not opened via dispatch; trying runuser fallback"
+ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 kitty >/tmp/kitty-launch.log 2>&1 &
+ for i in $(seq 1 20); do hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"' && break; sleep 1; done
+fi
+sleep 3
+hyprctl dispatch focuswindow class:kitty >/dev/null 2>&1 || true
+sleep 2
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-kitty.png 2>/dev/null || grim /tmp/shot-kitty.png 2>/dev/null || true
+cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
+say "kitty launch log: $(cat /tmp/kitty-launch.log 2>/dev/null)"
+KD=$(imgdiff /tmp/shot-kitty.png /tmp/base-desktop.png)
+KDIFF=$(echo "$KD" | awk '{print $1}'); KSD=$(echo "$KD" | awk '{print $2}')
+say "GRIM_DIFF kitty: diff=$KDIFF stddev=$KSD"
+if [ "${KDIFF:-0}" -le 20000 ] 2>/dev/null || awk -v s="$KSD" 'BEGIN{exit !(s+0<=2.0)}'; then
+ say "hyprctl -j monitors: $(hyprctl -j monitors 2>/dev/null | tr -d '\n')"
+ say "hyprctl -j activeworkspace: $(hyprctl -j activeworkspace 2>/dev/null | tr -d '\n')"
+ say "hyprctl -j clients: $(hyprctl -j clients 2>/dev/null | tr -d '\n')"
+ say "ls -l /tmp/shot-kitty.png: $(ls -l /tmp/shot-kitty.png 2>&1)"
+ say "FAIL: kitty grim shot equals baseline (diff=$KDIFF)"
+ exit 1
+fi
+say "SOMARO_MARKER kitty"
+sleep 2
+# calamares
+say "SOMARO_MARKER calamares_dispatch"
+hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer" >/dev/null 2>&1 || true
+for i in $(seq 1 30); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+if ! hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+ say "calamares not opened via dispatch; trying runuser fallback"
+ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
+ for i in $(seq 1 40); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+fi
+sleep 5
+hyprctl dispatch focuswindow class:calamares >/dev/null 2>&1 || true
+sleep 2
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-calamares.png 2>/dev/null || grim /tmp/shot-calamares.png 2>/dev/null || true
+cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
+say "installer log: $(cat /tmp/somaro-installer.log 2>/dev/null)"
+say "calamares journal: $(journalctl -b --no-pager 2>/dev/null | grep -i calamares | tail -20)"
+CD=$(imgdiff /tmp/shot-calamares.png /tmp/base-desktop.png)
+CDIFF=$(echo "$CD" | awk '{print $1}'); CSD=$(echo "$CD" | awk '{print $2}')
+say "GRIM_DIFF calamares: diff=$CDIFF stddev=$CSD"
+if [ "${CDIFF:-0}" -le 20000 ] 2>/dev/null || awk -v s="$CSD" 'BEGIN{exit !(s+0<=2.0)}'; then
+ say "FAIL: calamares grim shot equals baseline (diff=$CDIFF)"
+ exit 1
+fi
+say "SOMARO_MARKER calamares"
+sleep 2
+# sddm
+systemctl stop sddm >/dev/null 2>&1 || true
+rm -f /etc/sddm.conf.d/10-somaro.conf
+systemctl start sddm >/dev/null 2>&1 || true
+for i in $(seq 1 30); do pgrep -x sddm-greeter >/dev/null 2>&1 && break; sleep 1; done
+sleep 5
+say "SOMARO_MARKER sddm-login"
+say "systemctl status sddm: $(systemctl status sddm --no-pager 2>&1 | tail -5)"
+say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
+say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
+sleep 2
+grimshot "$SHOTDIR/sddm-login.png"
+cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
+cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
+say "shot files: $(ls -l /tmp/shot-*.png /tmp/base-desktop.png 2>&1)"
+for f in desktop kitty calamares sddm-login; do
+ img="$SHOTDIR/$f.png"
+ [ -f "$img" ] || { say "GRIM_DIFF $f: missing"; continue; }
+ RES=$(imgdiff "$img" /tmp/base-desktop.png)
+ say "GRIM_DIFF $f: diff=$(echo "$RES" | awk '{print $1}') stddev=$(echo "$RES" | awk '{print $2}')"
+done
+HPMARKER=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
+JSON=$(printf '{"hyprland_instance":"%s","hyprpaper_active":"%s","screenshots":["desktop.png","kitty.png","calamares.png","sddm-login.png"]}' "$HYPRLAND_INSTANCE_SIGNATURE" "$HPMARKER")
+echo "$JSON" > /tmp/somaro-report.json
+say "SOMARO_REPORT $JSON"
+exit 0
