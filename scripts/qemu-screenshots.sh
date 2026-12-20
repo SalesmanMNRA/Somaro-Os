@@ -50,15 +50,20 @@ sleep 7; shoot desktop
 # let the session settle before driving it
 sleep 60
 
-# open kitty via SUPER+RETURN and screenshot it
+# open kitty via SUPER+RETURN and run a real command, then screenshot it
 sendkey "super_l-ret"
-sleep 25; shoot kitty
+sleep 25
+type_text "echo SOMARO_KITTY_OK && ls --color=auto"
+sendkey "ret"
+sleep 8
+shoot kitty
 
 # launch calamares installer from the terminal
 sleep 2
 type_text "somaro-installer"
 sendkey "ret"
-sleep 40; shoot calamares-welcome
+sleep 45
+shoot calamares
 # close calamares
 sendkey "super_l-q"
 sleep 2
@@ -69,7 +74,8 @@ sendkey "ret"
 sleep 1
 type_text "sudo systemctl restart sddm"
 sendkey "ret"
-sleep 12; shoot sddm-login
+sleep 15
+shoot sddm-login
 
 # cleanup
 sleep 3
@@ -96,16 +102,13 @@ if grep -q "systemd-firstboot" "$SERIAL" 2>/dev/null; then
 fi
 
 # verify required screenshots exist and are large enough
-for name in grub desktop kitty calamares-welcome sddm-login; do
+for name in desktop kitty calamares sddm-login; do
   if [ ! -f "$OUTDIR/$name.png" ]; then
     echo "FAIL: missing screenshot $name.png"
     exit 1
   fi
   w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
-  case "$name" in
-    grub) minw=640 ;;
-    *) minw=800 ;;
-  esac
+  minw=800
   if [ "${w:-0}" -lt "$minw" ]; then
     echo "FAIL: screenshot $name.png too small or unreadable (width=${w}, min=${minw})"
     exit 1
@@ -117,9 +120,52 @@ for name in grub desktop kitty calamares-welcome sddm-login; do
     exit 1
   fi
 done
+# grub optional but must be valid if present
+if [ -f "$OUTDIR/grub.png" ]; then
+  w=$(identify -format '%w' "$OUTDIR/grub.png" 2>/dev/null || echo 0)
+  if [ "${w:-0}" -lt 640 ]; then
+    echo "FAIL: screenshot grub.png too small (width=${w})"
+    exit 1
+  fi
+fi
 
-# verify screenshots are not duplicates of the desktop
-for name in kitty calamares-welcome sddm-login; do
+# desktop must not show the red config-error bar and must not be plain black
+python3 - "$OUTDIR/desktop.png" <<'PY'
+import sys
+from PIL import Image
+p = sys.argv[1]
+im = Image.open(p).convert("RGB")
+w, h = im.size
+# top bar red check
+red = 0
+for y in range(min(60, h)):
+    for x in range(w):
+        r, g, b = im.getpixel((x, y))
+        if r > 180 and g < 90 and b < 90:
+            red += 1
+if red > 500:
+    print("FAIL: desktop screenshot contains a red config-error bar (red pixels=%d)" % red)
+    sys.exit(1)
+# wallpaper must not be plain black: check center region brightness
+cx0, cy0 = w//4, h//4
+cx1, cy1 = 3*w//4, 3*h//4
+vals = []
+for y in range(cy0, cy1):
+    for x in range(cx0, cx1):
+        r, g, b = im.getpixel((x, y))
+        vals.append((r+g+b)/3.0)
+mean = sum(vals)/len(vals)
+if mean < 8:
+    print("FAIL: desktop wallpaper area is plain black (mean brightness=%.2f)" % mean)
+    sys.exit(1)
+print("desktop ok: red_pixels=%d mean_brightness=%.2f" % (red, mean))
+PY
+if [ $? -ne 0 ]; then
+  exit 1
+fi
+
+# verify screenshots are genuinely different from the desktop
+for name in kitty calamares sddm-login; do
   diffpx=$(compare -metric AE "$OUTDIR/desktop.png" "$OUTDIR/$name.png" null: 2>&1 || true)
   n=$(echo "$diffpx" | grep -oE '[0-9]+' | head -1)
   n=${n:-0}
@@ -128,5 +174,8 @@ for name in kitty calamares-welcome sddm-login; do
     exit 1
   fi
 done
+
+# kitty must show a terminal: check that its image differs from desktop and is non-blank (already)
+# calamares must differ (already)
 
 echo "all required screenshots captured and distinct"

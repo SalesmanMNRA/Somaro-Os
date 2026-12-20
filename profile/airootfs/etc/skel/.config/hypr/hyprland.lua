@@ -1,181 +1,199 @@
-#!/usr/bin/env bash
-# Boot an ISO under QEMU TCG and capture screenshots of key screens.
-# Usage: qemu-screenshots.sh <iso> <outdir>
-set -u
-ISO="$1"
-OUTDIR="$2"
-mkdir -p "$OUTDIR"
-MON="/tmp/somaro-qemu-mon"
-rm -f "$MON"
-SERIAL="/tmp/somaro-qemu.log"
-rm -f "$SERIAL"
-qemu-system-x86_64 \
-  -accel tcg -m 4096 -smp 2 \
-  -cdrom "$ISO" -boot d \
-  -display none -vga std \
-  -monitor unix:"$MON",server,nowait \
-  -serial file:"$SERIAL" &
-QPID=$!
-mon() { printf '%s\n' "$1" | socat - UNIX-CONNECT:"$MON" 2>/dev/null || true; }
-for i in $(seq 1 30); do [ -S "$MON" ] && break; sleep 1; done
-sendkey() { mon "sendkey $1"; sleep 0.4; }
-type_text() {
-  local t="$1" i ch
-  for ((i=0;i<${#t};i++)); do
-    ch="${t:$i:1}"
-    case "$ch" in
-      " ") sendkey "spc" ;;
-      "/") sendkey "slash" ;;
-      ".") sendkey "dot" ;;
-      "-") sendkey "minus" ;;
-      "_") sendkey "shift-minus" ;;
-      *) sendkey "$ch" ;;
-    esac
-  done
-}
-shoot() {
-  local name="$1"
-  mon "screendump $OUTDIR/$name.ppm"
-  sleep 2
-  if [ -f "$OUTDIR/$name.ppm" ]; then
-    if command -v convert >/dev/null 2>&1; then convert "$OUTDIR/$name.ppm" "$OUTDIR/$name.png" && rm -f "$OUTDIR/$name.ppm"; fi
-  fi
-}
-# GRUB
-sleep 8; shoot grub
-# splash (Plymouth); captured opportunistically
-sleep 20; shoot splash
-# desktop after session is up (autologin)
-sleep 7; shoot desktop
-# let the session settle before driving it
-sleep 60
+-- SoMaro OS 1.00.1 Early Access - Hyprland (Lua, Hyprland 0.57+)
+-- Cyber red, deep black, electric yellow.
+local mod = "SUPER"
+local terminal = "kitty"
+local browser = "firefox"
+local launcher = "wofi --show drun"
 
-# open kitty via SUPER+RETURN and run a real command, then screenshot it
-sendkey "super_l-ret"
-sleep 25
-type_text "echo SOMARO_KITTY_OK && ls --color=auto"
-sendkey "ret"
-sleep 8
-shoot kitty
+hl.monitor({
+    output = "",
+    mode = "preferred",
+    position = "auto",
+    scale = 1,
+})
 
-# launch calamares installer from the terminal
-sleep 2
-type_text "somaro-installer"
-sendkey "ret"
-sleep 45
-shoot calamares
-# close calamares
-sendkey "super_l-q"
-sleep 2
+hl.env("XCURSOR_SIZE", "24")
+hl.env("XCURSOR_THEME", "Adwaita")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 
-# disable autologin and restart sddm to capture the real login screen
-type_text "sudo rm /etc/sddm.conf.d/10-somaro.conf"
-sendkey "ret"
-sleep 1
-type_text "sudo systemctl restart sddm"
-sendkey "ret"
-sleep 15
-shoot sddm-login
+-- --- autostart
+hl.on("hyprland.start", function()
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+    hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("waybar")
+    hl.exec_cmd("mako")
+    hl.exec_cmd("hypridle")
+    hl.exec_cmd("hyprpolkitagent")
+    hl.exec_cmd("wl-paste --watch cliphist store")
+    hl.exec_cmd("sh -c 'sleep 3; notify-send -i /usr/share/somaro/art/mark-64.png \"SoMaro OS 1.00.1 Early Access\" \"Welcome. Super + D opens apps. Super + / shows all keys. Super + T opens SoMaro Welcome.\"'")
+end)
 
-# cleanup
-sleep 3
-mon "quit"
-wait "$QPID" 2>/dev/null || true
-# convert any remaining ppm
-for ppm in "$OUTDIR"/*.ppm; do
-  [ -f "$ppm" ] || continue
-  if command -v convert >/dev/null 2>&1; then convert "$ppm" "${ppm%.ppm}.png" && rm -f "$ppm"; fi
-done
-# save serial log
-cp -f "$SERIAL" "$OUTDIR/qemu-serial.log" 2>/dev/null || true
-echo "screenshots saved in $OUTDIR"
-ls -la "$OUTDIR"
+-- --- look
+hl.config({
+    general = {
+        gaps_in = 6,
+        gaps_out = 12,
+        border_size = 2,
+        col = {
+            active_border = { colors = { "rgba(ffd60aff)", "rgba(e11d2eff)" }, angle = 45 },
+            inactive_border = "rgba(2a2a33cc)",
+        },
+        resize_on_border = true,
+        layout = "dwindle",
+        allow_tearing = false,
+    },
+    decoration = {
+        rounding = 12,
+        active_opacity = 0.97,
+        inactive_opacity = 0.94,
+        blur = {
+            enabled = true,
+            size = 5,
+            passes = 2,
+            new_optimizations = true,
+            xray = false,
+            noise = 0.02,
+        },
+        shadow = {
+            enabled = true,
+            range = 18,
+            render_power = 3,
+            color = "rgba(000000aa)",
+        },
+    },
+    animations = {
+        enabled = true,
+    },
+    dwindle = {
+        preserve_split = true,
+        smart_split = false,
+    },
+    misc = {
+        force_default_wallpaper = 0,
+        disable_hyprland_logo = true,
+        disable_splash_rendering = true,
+        focus_on_activate = true,
+    },
+    input = {
+        kb_layout = "us,ir",
+        kb_options = "grp:alt_shift_toggle",
+        repeat_rate = 35,
+        repeat_delay = 250,
+        follow_mouse = 1,
+        sensitivity = 0,
+        touchpad = {
+            natural_scroll = true,
+            clickfinger_behavior = true,
+        },
+    },
+    cursor = {
+        inactive_timeout = 8,
+    },
+    xwayland = {
+        force_zero_scaling = true,
+    },
+})
 
-# fail if wizard strings found
-if grep -q "Please configure the system" "$SERIAL" 2>/dev/null; then
-  echo "FAIL: systemd-firstboot wizard detected in serial log"
-  exit 1
-fi
-if grep -q "systemd-firstboot" "$SERIAL" 2>/dev/null; then
-  echo "FAIL: systemd-firstboot detected in serial log"
-  exit 1
-fi
+hl.curve("somaro", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
 
-# verify required screenshots exist and are large enough
-for name in desktop kitty calamares sddm-login; do
-  if [ ! -f "$OUTDIR/$name.png" ]; then
-    echo "FAIL: missing screenshot $name.png"
-    exit 1
-  fi
-  w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
-  minw=800
-  if [ "${w:-0}" -lt "$minw" ]; then
-    echo "FAIL: screenshot $name.png too small or unreadable (width=${w}, min=${minw})"
-    exit 1
-  fi
-  sd=$(identify -format '%[fx:standard_deviation]' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
-  blank=$(awk -v s="$sd" 'BEGIN { print (s+0 < 0.02) ? 1 : 0 }')
-  if [ "$blank" = "1" ]; then
-    echo "FAIL: screenshot $name.png appears blank (stddev=$sd)"
-    exit 1
-  fi
-done
-# grub optional but must be valid if present
-if [ -f "$OUTDIR/grub.png" ]; then
-  w=$(identify -format '%w' "$OUTDIR/grub.png" 2>/dev/null || echo 0)
-  if [ "${w:-0}" -lt 640 ]; then
-    echo "FAIL: screenshot grub.png too small (width=${w})"
-    exit 1
-  fi
-fi
+hl.animation({ leaf = "windows", enabled = true, speed = 5, bezier = "somaro" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 4, bezier = "somaro", style = "popin 85%" })
+hl.animation({ leaf = "border", enabled = true, speed = 4, bezier = "somaro" })
+hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "somaro" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 5, bezier = "somaro", style = "slide" })
+hl.animation({ leaf = "layers", enabled = true, speed = 4, bezier = "somaro" })
 
-# desktop must not show the red config-error bar and must not be plain black
-python3 - "$OUTDIR/desktop.png" <<'PY'
-import sys
-from PIL import Image
-p = sys.argv[1]
-im = Image.open(p).convert("RGB")
-w, h = im.size
-# top bar red check
-red = 0
-for y in range(min(60, h)):
-    for x in range(w):
-        r, g, b = im.getpixel((x, y))
-        if r > 180 and g < 90 and b < 90:
-            red += 1
-if red > 500:
-    print("FAIL: desktop screenshot contains a red config-error bar (red pixels=%d)" % red)
-    sys.exit(1)
-# wallpaper must not be plain black: check center region brightness
-cx0, cy0 = w//4, h//4
-cx1, cy1 = 3*w//4, 3*h//4
-vals = []
-for y in range(cy0, cy1):
-    for x in range(cx0, cx1):
-        r, g, b = im.getpixel((x, y))
-        vals.append((r+g+b)/3.0)
-mean = sum(vals)/len(vals)
-if mean < 8:
-    print("FAIL: desktop wallpaper area is plain black (mean brightness=%.2f)" % mean)
-    sys.exit(1)
-print("desktop ok: red_pixels=%d mean_brightness=%.2f" % (red, mean))
-PY
-if [ $? -ne 0 ]; then
-  exit 1
-fi
+-- --- keybindings
+hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(terminal))
+hl.bind(mod .. " + D", hl.dsp.exec_cmd(launcher))
+hl.bind(mod .. " + B", hl.dsp.exec_cmd(browser))
+hl.bind(mod .. " + C", hl.dsp.exec_cmd("code"))
+hl.bind(mod .. " + Q", hl.dsp.window.close())
+hl.bind(mod .. " + SHIFT + Q", hl.dsp.exit())
+hl.bind(mod .. " + L", hl.dsp.exec_cmd("hyprlock"))
+hl.bind(mod .. " + E", hl.dsp.exec_cmd("somaro-power"))
+hl.bind(mod .. " + W", hl.dsp.exec_cmd("somaro-wallpaper"))
+hl.bind(mod .. " + SHIFT + W", hl.dsp.exec_cmd("somaro-theme"))
+hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd("somaro-theme light"))
+hl.bind(mod .. " + T", hl.dsp.exec_cmd("somaro-welcome"))
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("somaro-nvidia"))
+hl.bind(mod .. " + S", hl.dsp.exec_cmd("somaro-screenshot"))
+hl.bind(mod .. " + V", hl.dsp.exec_cmd("somaro-clipboard"))
+hl.bind(mod .. " + slash", hl.dsp.exec_cmd("somaro-keys"))
+hl.bind(mod .. " + G", hl.dsp.exec_cmd("somaro-gaming"))
+hl.bind(mod .. " + U", hl.dsp.exec_cmd("somaro-update"))
+hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
+hl.bind(mod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind(mod .. " + left", hl.dsp.focus({ direction = "left" }))
+hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }))
+hl.bind(mod .. " + up", hl.dsp.focus({ direction = "up" }))
+hl.bind(mod .. " + down", hl.dsp.focus({ direction = "down" }))
+hl.bind(mod .. " + SHIFT + left", hl.dsp.window.move({ direction = "left" }))
+hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
+hl.bind(mod .. " + SHIFT + up", hl.dsp.window.move({ direction = "up" }))
+hl.bind(mod .. " + SHIFT + down", hl.dsp.window.move({ direction = "down" }))
+hl.bind(mod .. " + 1", hl.dsp.focus({ workspace = 1 }))
+hl.bind(mod .. " + 2", hl.dsp.focus({ workspace = 2 }))
+hl.bind(mod .. " + 3", hl.dsp.focus({ workspace = 3 }))
+hl.bind(mod .. " + 4", hl.dsp.focus({ workspace = 4 }))
+hl.bind(mod .. " + 5", hl.dsp.focus({ workspace = 5 }))
+hl.bind(mod .. " + 6", hl.dsp.focus({ workspace = 6 }))
+hl.bind(mod .. " + SHIFT + 1", hl.dsp.window.move({ workspace = 1 }))
+hl.bind(mod .. " + SHIFT + 2", hl.dsp.window.move({ workspace = 2 }))
+hl.bind(mod .. " + SHIFT + 3", hl.dsp.window.move({ workspace = 3 }))
+hl.bind(mod .. " + SHIFT + 4", hl.dsp.window.move({ workspace = 4 }))
+hl.bind(mod .. " + SHIFT + 5", hl.dsp.window.move({ workspace = 5 }))
+hl.bind(mod .. " + SHIFT + 6", hl.dsp.window.move({ workspace = 6 }))
+hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind("PRINT", hl.dsp.exec_cmd("somaro-screenshot full"))
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set +10%"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 10%-"), { locked = true, repeating = true })
 
-# verify screenshots are genuinely different from the desktop
-for name in kitty calamares sddm-login; do
-  diffpx=$(compare -metric AE "$OUTDIR/desktop.png" "$OUTDIR/$name.png" null: 2>&1 || true)
-  n=$(echo "$diffpx" | grep -oE '[0-9]+' | head -1)
-  n=${n:-0}
-  if [ "$n" -lt 1000 ]; then
-    echo "FAIL: screenshot $name.png is identical (or near-identical) to desktop.png (diff pixels=$n)"
-    exit 1
-  fi
-done
+-- --- window rules
+hl.window_rule({
+    name = "somaro-float",
+    match = { class = "^(somaro-.*)$" },
+    float = true,
+    center = true,
+})
+hl.window_rule({
+    name = "somaro-welcome-size",
+    match = { class = "^(somaro-welcome)$" },
+    size = "1060 700",
+})
+hl.window_rule({
+    name = "somaro-wallpaper-size",
+    match = { class = "^(somaro-wallpaper)$" },
+    size = "900 620",
+})
+hl.window_rule({
+    name = "somaro-small-size",
+    match = { class = "^(somaro-power|somaro-keys|somaro-clipboard)$" },
+    size = "720 520",
+})
+hl.window_rule({
+    name = "somaro-splash-fullscreen",
+    match = { class = "^(somaro-splash)$" },
+    fullscreen = true,
+})
+hl.window_rule({
+    name = "suppress-maximize",
+    match = { class = ".*" },
+    suppress_event = "maximize",
+})
 
-# kitty must show a terminal: check that its image differs from desktop and is non-blank (already)
-# calamares must differ (already)
-
-echo "all required screenshots captured and distinct"
+-- --- layer rules
+hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "wofi" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "waybar" }, animation = "slide top" })
