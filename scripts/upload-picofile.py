@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 UPLOAD_URL = "https://www.picofile.com/uploads"
-CHUNK = 1024 * 1024
+CHUNK = 25 * 1024 * 1024
 ORIGIN = "https://www.picofile.com"
 
 
