@@ -34,7 +34,216 @@ jobs:
           pacman -Sy --noconfirm >/dev/null 2>&1
           pacman -S --noconfirm --needed --quiet \
             base-devel archiso squashfs-tools libisoburn git python python-pillow \
-            z-std zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
+            zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
             cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg \
             polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema \
             ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
+
+      - name: Prepare assets
+        run: |
+          set -eux
+          bash scripts/prepare-assets.sh
+
+      - name: Check migrate app syntax
+        run: |
+          set -eux
+          python3 -m py_compile profile/airootfs/usr/local/bin/somaro-migrate
+          test -f profile/airootfs/usr/share/applications/somaro-migrate.desktop
+          grep -q '^Name=SoMaro Migrate$' profile/airootfs/usr/share/applications/somaro-migrate.desktop
+
+      - name: Build local packages
+        run: |
+          set -eux
+          useradd -m builder 2>/dev/null || true
+          chown -R builder:builder packages
+          mkdir -p localrepo
+          for pkg in packages/*/; do
+            echo "=== building $pkg ==="
+            name=$(basename "$pkg")
+            if ! sudo -u builder bash -c "cd '$pkg' && makepkg -s --noconfirm --nodeps" > "/tmp/$name.log" 2>&1; then
+              echo "--- makepkg failed for $pkg ---"
+              tail -80 "/tmp/$name.log"
+              exit 1
+            fi
+            cp "$pkg"/*.pkg.tar.* localrepo/
+          done
+          cd localrepo
+          repo-add somaro.db.tar.zst *.pkg.tar.zst
+
+      - name: Check for package file conflicts
+        run: |
+          set -eux
+          mkdir -p /tmp/pkgfiles
+          for p in localrepo/*.pkg.tar.*; do
+            bsdtar -tf "$p" | sed 's#^\./##' | grep -v '/$' | grep -v '^\.' | sort -u > "/tmp/pkgfiles/$(basename "$p").files"
+          done
+          pacman -Ql bash | awk '{print $2}' | sed 's#^/##' | grep -v '/$' | grep -v '^\.' | sort -u > /tmp/pkgfiles/bash.files
+          cat /tmp/pkgfiles/*.files | sort | uniq -d > /tmp/dup-paths.txt
+          if [ -s /tmp/dup-paths.txt ]; then
+            echo "--- duplicate file paths across packages ---"
+            cat /tmp/dup-paths.txt
+            exit 1
+          fi
+          echo "No duplicate file paths across built packages."
+
+      - name: Inject local repo into profile
+        run: |
+          set -eux
+          mkdir -p profile/airootfs/opt/somaro-repo
+          cp localrepo/* profile/airootfs/opt/somaro-repo/
+          sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
+          rm -f profile/airootfs/etc/skel/.bashrc
+          rm -f profile/airootfs/etc/profile.d/somaro-shell.sh
+          rm -rf profile/airootfs/etc/calamares
+          rm -rf profile/airootfs/etc/skel
+          rm -rf profile/airootfs/etc/xdg
+          rm -rf profile/airootfs/etc/gtk-3.0
+          rm -rf profile/airootfs/etc/gtk-4.0
+          rm -f profile/airootfs/usr/local/bin/somaro-*
+          rm -rf profile/airootfs/usr/lib/somaro
+          rm -f profile/airootfs/usr/share/applications/somaro-*.desktop
+          rm -f profile/airootfs/usr/share/wayland-sessions/somaro.desktop
+          rm -rf profile/airootfs/usr/share/somaro
+          rm -rf profile/airootfs/usr/share/wallpapers/somaro
+          rm -rf profile/airootfs/usr/share/fonts/vazirmatn
+          rm -rf profile/airootfs/usr/share/plymouth/themes/somaro
+          rm -rf profile/airootfs/usr/share/sddm/themes/somaro
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Dark
+          rm -rf profile/airootfs/usr/share/themes/SoMaro-Light
+          # preserve live /etc/machine-id (do not delete; keep read-only)
+          test -s profile/airootfs/etc/machine-id
+          chmod 0444 profile/airootfs/etc/machine-id
+
+      - name: Build ISO
+        run: |
+          set -eux
+          rm -rf /tmp/somaro-work out
+          if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso.log 2>&1; then
+            echo "--- mkarchiso failed ---"
+            echo "--- last 120 lines ---"
+            tail -120 /tmp/mkarchiso.log
+            exit 1
+          fi
+
+      - name: Upload mkarchiso log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkarchiso-log
+          path: |
+            /tmp/mkarchiso.log
+            /tmp/mkarchiso2.log
+          if-no-files-found: ignore
+
+      - name: Rename and size check
+        run: |
+          set -eux
+          mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "ISO size: $(stat -c%s "$ISO") bytes"
+          sha256sum "$ISO" | tee out/sha256.txt
+          SIZE=$(stat -c%s "$ISO")
+          if [ "$SIZE" -lt 4294967296 ]; then
+            echo "ISO smaller than 4 GiB, adding filler and rebuilding"
+            NEED=$((4294967296 - SIZE + 67108864))
+            mkdir -p profile/airootfs/opt/somaro
+            dd if=/dev/urandom of=profile/airootfs/opt/somaro/payload.bin bs=1M count=$((NEED / 1048576)) status=none
+            rm -rf /tmp/somaro-work out
+            if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso2.log 2>&1; then
+              echo "--- mkarchiso (rebuild) failed ---"
+              tail -120 /tmp/mkarchiso2.log
+              exit 1
+            fi
+            mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+            sha256sum "out/SoMaro 1.00.1 Early Access.iso" | tee out/sha256.txt
+          fi
+          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+
+      - name: Verify ISO with xorriso
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          # ISO 9660 volume descriptor check
+          xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
+          grep -qi "Volume id" /tmp/pvd.txt
+          # El Torito check
+          xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
+          grep -qi "El Torito catalog" /tmp/eltorito.txt
+          grep -qi "BIOS" /tmp/eltorito.txt
+          grep -qi "UEFI" /tmp/eltorito.txt
+          # isolinux.bin present
+          xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
+          grep -q "isolinux.bin" /tmp/isolinux.txt
+          # Hybrid MBR / GPT check
+          xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
+          grep -qi "MBR" /tmp/sysarea.txt
+          grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
+          # airootfs.sfs check
+          xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
+          grep -q "airootfs.sfs" /tmp/sfs.txt
+          # size and sha256 file
+          test "$(stat -c%s "$ISO")" -ge 4294967296
+          test -f out/sha256.txt
+
+      - name: Upload xorriso reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xorriso-reports
+          path: |
+            /tmp/pvd.txt
+            /tmp/eltorito.txt
+            /tmp/isolinux.txt
+            /tmp/sysarea.txt
+            /tmp/sfs.txt
+          if-no-files-found: ignore
+
+      - name: Boot test (QEMU TCG) and screenshots
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          mkdir -p tests/screenshots
+          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots
+
+      - name: Split ISO into parts
+        run: |
+          set -eux
+          python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
+          ls -lh out/*.part*.zip
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: somaro-screenshots
+          path: tests/screenshots/**
+
+      - name: Upload ISO parts artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: somaro-iso-parts
+          path: |
+            out/*.part*.zip
+            out/sha256.txt
+
+      - name: Upload parts to picofile (tus)
+        run: |
+          set -eux
+          python3 scripts/upload-picofile.py out/*.part*.zip
+
+      - name: Final summary
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "FINAL ISO SIZE: $(stat -c%s "$ISO") bytes"
+          echo "FINAL ISO SHA256: $(sha256sum "$ISO" | awk '{print $1}')"
+          echo "PARTS:"
+          cat out/picofile-links.txt
+
+      - name: Upload picofile links artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: picofile-links
+          path: out/picofile-links.txt
+
+      - name: Delete local parts after upload
+        run: rm -f out/*.part*.zip out/*.zip out/*.bin

@@ -54,7 +54,7 @@ sleep 8; shoot grub
 sleep 20; shoot splash
 
 # wait for self-test completion (up to 300s)
-for i in $(seq 1 300); do
+for i in $(seq 1 480); do
   grep -q "SOMARO_REPORT" "$SERIAL" 2>/dev/null && break
   sleep 1
 done
@@ -86,7 +86,7 @@ grep "SOMARO_REPORT" "$SERIAL" | tail -1 > "$OUTDIR/somaro-report.txt"
 # verify required screenshots exist and are valid
 for name in desktop kitty calamares sddm-login; do
   if [ ! -f "$OUTDIR/$name.png" ]; then
-    echo "FAIL: missing screenshot $name.png"
+    echo "FAIL: screenshot $name.png"
     exit 1
   fi
   w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)

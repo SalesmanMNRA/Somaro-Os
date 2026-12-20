@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SoMaro live self-test: drives the desktop and captures evidence.
 set -u
+if [ ! -c /dev/ttyS0 ]; then echo "somaro-selftest: no serial console, skipping"; exit 0; fi
+if ! systemd-detect-virt -q; then echo "somaro-selftest: not a VM, skipping"; exit 0; fi
 
 SERIAL=/dev/ttyS0
 SHOTDIR=/tmp/somaro-shots

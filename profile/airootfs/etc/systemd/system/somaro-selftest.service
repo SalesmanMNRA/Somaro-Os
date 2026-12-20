@@ -1,5 +1,6 @@
 [Unit]
 Description=SoMaro live self-test
+ConditionPathExists=/dev/ttyS0
 After=graphical.target
 Wants=graphical.target
 
