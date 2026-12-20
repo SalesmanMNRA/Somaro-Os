@@ -87,4 +87,26 @@ sleep 2
 runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-calamares.png 2>/dev/null || grim /tmp/shot-calamares.png 2>/dev/null || true
 cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
 say "installer log: $(cat /tmp/somaro-installer.log 2>/dev/null)"
-say "cal
+say "calamares journal: $(journalctl -b --no-pager 2>/dev/null | grep -i calamares | tail -20)"
+CD=$(imgdiff /tmp/shot-calamares.png /tmp/base-desktop.png)
+CDIFF=$(echo "$CD" | awk '{print $1}'); CSD=$(echo "$CD" | awk '{print $2}')
+say "GRIM_DIFF calamares: diff=$CDIFF stddev=$CSD"
+if [ "${CDIFF:-0}" -le 20000 ] 2>/dev/null || awk -v s="$CSD" 'BEGIN{exit !(s+0<=2.0)}'; then
+ say "FAIL: calamares grim shot equals baseline (diff=$CDIFF)"
+ exit 1
+fi
+say "SOMARO_MARKER calamares"
+sleep 2
+# sddm
+systemctl stop sddm >/dev/null 2>&1 || true
+rm -f /etc/sddm.conf.d/10-somaro.conf
+systemctl start sddm >/dev/null 2>&1 || true
+for i in $(seq 1 30); do pgrep -x sddm-greeter >/dev/null 2>&1 && break; sleep 1; done
+sleep 5
+say "SOMARO_MARKER sddm-login"
+say "systemctl status sddm: $(systemctl status sddm --no-pager 2>&1 | tail -5)"
+say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
+say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
+sleep 2
+grimshot "$SHOTDIR/sddm-login.png"
+cp -f /
