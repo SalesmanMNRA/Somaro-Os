@@ -56,6 +56,19 @@ grimshot() {
     runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim "$out" 2>/dev/null || true
 }
 
+# wait for wallpaper to paint (up to 30s)
+for i in $(seq 1 30); do
+    HPA=$(hyprctl hyprpaper listactive 2>/dev/null | tr '\n' ' ')
+    SWAY=$(pgrep -x swaybg 2>/dev/null | tr '\n' ' ')
+    [ -z "$SWAY" ] && SWAY="no swaybg"
+    say "wallpaper wait $i: hyprpaper=$HPA swaybg=$SWAY"
+    if [ -n "$HPA" ] || pgrep -x swaybg >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+say "$(cat /tmp/somaro-wall.log 2>/dev/null)"
+
 # desktop
 say "SOMARO_MARKER desktop"
 sleep 2
@@ -89,6 +102,13 @@ say "SOMARO_MARKER calamares"
 sleep 2
 grimshot "$SHOTDIR/calamares.png"
 
+# print sddm.conf.d as built
+say "sddm.conf.d contents:"
+for f in /etc/sddm.conf.d/*; do
+    [ -f "$f" ] || continue
+    say "--- $f ---"
+    say "$(cat "$f")"
+done
 # sddm: stop, remove autologin, start, wait for greeter
 systemctl stop sddm >/dev/null 2>&1 || true
 rm -f /etc/sddm.conf.d/10-somaro.conf
