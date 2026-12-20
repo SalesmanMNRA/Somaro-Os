@@ -52,13 +52,13 @@ sleep 60
 
 # open kitty via SUPER+RETURN and screenshot it
 sendkey "super_l-ret"
-sleep 15; shoot kitty
+sleep 25; shoot kitty
 
 # launch calamares installer from the terminal
 sleep 2
 type_text "somaro-installer"
 sendkey "ret"
-sleep 30; shoot calamares-welcome
+sleep 40; shoot calamares-welcome
 # close calamares
 sendkey "super_l-q"
 sleep 2
