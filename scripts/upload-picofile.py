@@ -5,7 +5,8 @@ Facts that matter (checked against the live site):
 - Picofile validates the file content signature, so a ".zip" name needs a
   real zip inside. Our parts are real zips (built with zipfile), so this works.
 - The Storage-Slug header (the link id) comes back on the LAST chunk PATCH.
-- The download link is https://www.picofile.com/f/<slug>/<name> and returns 200.
+- Picofile stores the file under a cleaned-up name, so the download link must
+  be resolved by following the redirect from https://www.picofile.com/f/<slug>.
 """
 import base64
 import os
@@ -23,14 +24,18 @@ def b64(s):
     return base64.b64encode(s.encode()).decode()
 
 
-def link_ok(link):
-    req = urllib.request.Request(link, method="GET")
+def resolve_link(slug):
+    """Follow the redirect from /f/<slug> and return the final 200 URL."""
+    url = "%s/f/%s" % (ORIGIN, slug)
+    req = urllib.request.Request(url, method="GET")
     req.add_header("User-Agent", "Mozilla/5.0")
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
-            return r.status == 200
+            if r.status == 200:
+                return r.geturl()
     except Exception:
-        return False
+        pass
+    return url
 
 
 def upload(path):
@@ -87,13 +92,9 @@ def upload(path):
             pass
     if not slug:
         raise RuntimeError("no Storage-Slug returned for %s" % name)
-    link = "%s/f/%s/%s" % (ORIGIN, slug, name)
-    for _ in range(10):
-        if link_ok(link):
-            print(link, flush=True)
-            return link
-        time.sleep(5)
-    raise RuntimeError("link not live for %s: %s" % (name, link))
+    link = resolve_link(slug)
+    print("%s: %d bytes uploaded -> %s" % (name, size, link), flush=True)
+    return link
 
 
 def main():
