@@ -50,11 +50,11 @@ sleep 70; shoot desktop
 
 # open calamares via wofi
 sendkey "super_l-d"
-sleep 3
-type_text "Install SoMaro"
+sleep 4
+type_text "Install"
 sleep 1
 sendkey "ret"
-sleep 22; shoot calamares-welcome
+sleep 24; shoot calamares-welcome
 # close calamares
 sendkey "super_l-q"
 sleep 2
