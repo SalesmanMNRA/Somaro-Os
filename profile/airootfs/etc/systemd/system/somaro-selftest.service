@@ -1,0 +1,14 @@
+[Unit]
+Description=SoMaro live self-test
+After=graphical.target
+Wants=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/somaro-selftest
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=300
+
+[Install]
+WantedBy=graphical.target
