@@ -44,9 +44,9 @@ shoot() {
 # GRUB
 sleep 8; shoot grub
 # splash (Plymouth); captured opportunistically
-sleep 12; shoot splash
+sleep 20; shoot splash
 # desktop after session is up (autologin)
-sleep 70; shoot desktop
+sleep 80; shoot desktop
 # let the session settle before driving it
 sleep 15
 
