@@ -3,8 +3,7 @@
 set -u
 LOG=/tmp/somaro-installer.log
 : > "$LOG"
-export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
-export DISPLAY="${DISPLAY:-:0}"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
 if [ ! -e /etc/somaro-live ]; then
     echo "SoMaro OS is already installed on this computer." | tee -a "$LOG"
     exit 0
