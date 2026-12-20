@@ -35,4 +35,25 @@ if a.size!=b.size: print("0 0.0000"); sys.exit(0)
 w,h=a.size; n=0; v=[]
 for y in range(h):
  for x in range(w):
-  if a.getpixel((x,y))!=b.getpixel((x,y)):
+  if a.getpixel((x,y))!=b.getpixel((x,y)): n+=1
+  r,g,bb=a.getpixel((x,y)); v.append((r+g+bb)/3.0)
+m=sum(v)/len(v); sd=(sum((x-m)**2 for x in v)/len(v))**0.5
+print("%d %.4f"%(n,sd))
+PY
+}
+say "SOMARO_MARKER desktop"
+sleep 2
+grimshot "$SHOTDIR/desktop.png"
+# kitty
+say "SOMARO_MARKER kitty_dispatch"
+hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 kitty" >/dev/null 2>&1 || true
+for i in $(seq 1 15); do hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"' && break; sleep 1; done
+if ! hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"'; then
+ say "kitty not opened via dispatch; trying runuser fallback"
+ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 kitty >/tmp/kitty-launch.log 2>&1 &
+ for i in $(seq 1 20); do hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"' && break; sleep 1; done
+fi
+sleep 3
+hyprctl dispatch focuswindow class:kitty >/dev/null 2>&1 || true
+sleep 2
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 g
