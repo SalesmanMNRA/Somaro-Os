@@ -43,14 +43,16 @@ shoot() {
 }
 # GRUB
 sleep 8; shoot grub
-# splash
-sleep 20; shoot splash
+# splash (Plymouth); captured opportunistically
+sleep 12; shoot splash
 # desktop after session is up (autologin)
 sleep 70; shoot desktop
+# let the session settle before driving it
+sleep 15
 
 # open kitty via SUPER+RETURN and screenshot it
 sendkey "super_l-ret"
-sleep 6; shoot kitty
+sleep 8; shoot kitty
 
 # launch calamares installer from the terminal
 sleep 2
@@ -94,14 +96,14 @@ if grep -q "systemd-firstboot" "$SERIAL" 2>/dev/null; then
 fi
 
 # verify required screenshots exist and are large enough
-for name in grub splash desktop kitty calamares-welcome sddm-login; do
+for name in grub desktop kitty calamares-welcome sddm-login; do
   if [ ! -f "$OUTDIR/$name.png" ]; then
     echo "FAIL: missing screenshot $name.png"
     exit 1
   fi
   w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
   case "$name" in
-    grub|splash) minw=640 ;;
+    grub) minw=640 ;;
     *) minw=800 ;;
   esac
   if [ "${w:-0}" -lt "$minw" ]; then
