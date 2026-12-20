@@ -92,19 +92,63 @@ PY
 desktop_watcher &
 DWPID=$!
 
-# background watcher: capture screendump when self-test prints a marker
+capture_retry() {
+  local name="$1"
+  n=0
+  passed=0
+  while [ "$n" -lt 20 ]; do
+    n=$((n+1))
+    kill -0 "$QPID" 2>/dev/null || break
+    sleep 3
+    mon "screendump $OUTDIR/$name.ppm"
+    sleep 2
+    if [ -f "$OUTDIR/$name.ppm" ]; then
+      convert "$OUTDIR/$name.ppm" "$OUTDIR/$name.png" 2>/dev/null && rm -f "$OUTDIR/$name.ppm"
+    fi
+    stats=$(python3 - "$OUTDIR/$name.png" 2>/dev/null <<'PY'
+import sys
+from PIL import Image
+try:
+    im=Image.open(sys.argv[1]).convert("RGB")
+except Exception:
+    print("0 0"); sys.exit(0)
+w,h=im.size
+vals=[]
+for y in range(h):
+    for x in range(w):
+        r,g,b=im.getpixel((x,y))
+        vals.append((r+g+b)/3.0)
+m=sum(vals)/len(vals)
+s=(sum((v-m)**2 for v in vals)/len(vals))**0.5
+print("%.4f %.4f"%(m,s))
+PY
+)
+    mean=$(echo "$stats" | awk '{print $1}')
+    sd=$(echo "$stats" | awk '{print $2}')
+    echo "$name attempt $n: mean=$mean stddev=$sd"
+    pass=$(awk -v s="$sd" 'BEGIN { print (s+0 > 2.0) ? 1 : 0 }')
+    if [ "$pass" = "1" ]; then
+      passed=1
+      break
+    fi
+  done
+  if [ "$passed" = "0" ]; then
+    if [ -f "$OUTDIR/$name.ppm" ]; then
+      convert "$OUTDIR/$name.ppm" "$OUTDIR/$name.png" 2>/dev/null && rm -f "$OUTDIR/$name.ppm"
+    fi
+    echo "FAIL: $name still flat after 20 attempts"
+    touch "$OUTDIR/.${name}_flat"
+  fi
+  touch "$OUTDIR/.shot_$name"
+}
+
+# background watcher: retry capture for kitty/calamares/sddm-login on marker
 watcher() {
   while kill -0 "$QPID" 2>/dev/null; do
     for name in kitty calamares sddm-login; do
       if grep -q "SOMARO_MARKER $name" "$SERIAL" 2>/dev/null; then
         if [ ! -f "$OUTDIR/.shot_$name" ]; then
-          sleep 2
-          mon "screendump $OUTDIR/$name.ppm"
-          sleep 2
-          if [ -f "$OUTDIR/$name.ppm" ]; then
-            convert "$OUTDIR/$name.ppm" "$OUTDIR/$name.png" && rm -f "$OUTDIR/$name.ppm"
-          fi
-          touch "$OUTDIR/.shot_$name"
+          capture_retry "$name"
         fi
       fi
     done
@@ -282,6 +326,6 @@ if [ $? -ne 0 ]; then
 fi
 
 echo "all required screenshots captured and distinct"
-if [ -f "$OUTDIR/.desktop_flat" ]; then
+if [ -f "$OUTDIR/.desktop_flat" ] || [ -f "$OUTDIR/.kitty_flat" ] || [ -f "$OUTDIR/.calamares_flat" ] || [ -f "$OUTDIR/.sddm-login_flat" ]; then
   exit 1
 fi
