@@ -1,7 +1,29 @@
 #!/usr/bin/env bash
 # SoMaro OS installer launcher (Calamares 3.4.2)
 set -u
-if [ -e /etc/somaro-live ]; then
-    exec pkexec calamares "$@"
+LOG=/tmp/somaro-installer.log
+: > "$LOG"
+if [ ! -e /etc/somaro-live ]; then
+    echo "SoMaro OS is already installed on this computer." | tee -a "$LOG"
+    exit 0
 fi
-echo "SoMaro OS is already installed on this computer."
+run_one() {
+    local method="$1"; shift
+    echo "trying $method: $*" >> "$LOG"
+    "$@" >>"$LOG" 2>&1
+    local rc=$?
+    echo "$method exit_code=$rc" >> "$LOG"
+    return $rc
+}
+if run_one pkexec pkexec calamares "$@"; then
+    echo "used=pkexec" >> "$LOG"
+    exit 0
+fi
+if run_one sudo sudo -n calamares "$@"; then
+    echo "used=sudo" >> "$LOG"
+    exit 0
+fi
+run_one direct calamares "$@"
+rc=$?
+echo "used=direct exit_code=$rc" >> "$LOG"
+exit $rc
