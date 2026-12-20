@@ -17,7 +17,7 @@ jobs:
     container:
       image: archlinux:latest
       options: --privileged
-    timeout-minutes: 330
+    timeout-minutes: 400
 
     steps:
       - name: Checkout
@@ -208,24 +208,8 @@ jobs:
       - name: Split ISO into parts
         run: |
           set -eux
-          cd out
-          zip -s 1900m "SoMaro 1.00.1 Early Access.zip" "SoMaro 1.00.1 Early Access.iso"
-          ls -lh "SoMaro 1.00.1 Early Access".z*
-
-      - name: Upload parts to picofile (tus)
-        run: |
-          set -eux
-          set -o pipefail
-          python3 scripts/upload-picofile.py out/*.z* | tee out/picofile-links.txt
-
-      - name: Upload ISO parts artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: somaro-iso-parts
-          path: |
-            out/*.z*
-            out/sha256.txt
-            out/picofile-links.txt
+          python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
+          ls -lh out/*.part*.zip
 
       - name: Upload screenshots artifact
         uses: actions/upload-artifact@v4
@@ -233,5 +217,24 @@ jobs:
           name: somaro-screenshots
           path: tests/screenshots/**
 
+      - name: Upload ISO parts artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: somaro-iso-parts
+          path: |
+            out/*.part*.zip
+            out/sha256.txt
+
+      - name: Upload parts to picofile (tus)
+        run: |
+          set -eux
+          python3 scripts/upload-picofile.py out/*.part*.zip
+
+      - name: Upload picofile links artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: picofile-links
+          path: out/picofile-links.txt
+
       - name: Delete local parts after upload
-        run: rm -f out/*.z* out/*.zip
+        run: rm -f out/*.part*.zip out/*.zip out/*.bin
