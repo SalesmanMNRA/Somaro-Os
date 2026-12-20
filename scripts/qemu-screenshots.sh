@@ -48,7 +48,7 @@ sleep 20; shoot splash
 # desktop after session is up (autologin)
 sleep 7; shoot desktop
 # let the session settle before driving it
-sleep 30
+sleep 60
 
 # open kitty via SUPER+RETURN and screenshot it
 sendkey "super_l-ret"
