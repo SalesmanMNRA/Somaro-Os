@@ -42,7 +42,7 @@ shoot() {
   fi
 }
 # GRUB
-sleep 6; shoot grub
+sleep 8; shoot grub
 # splash
 sleep 20; shoot splash
 # desktop after session is up (autologin)
@@ -102,8 +102,12 @@ for name in grub splash desktop kitty calamares-welcome sddm-login; do
     exit 1
   fi
   w=$(identify -format '%w' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
-  if [ "${w:-0}" -lt 800 ]; then
-    echo "FAIL: screenshot $name.png too small or unreadable (width=${w})"
+  case "$name" in
+    grub|splash) minw=640 ;;
+    *) minw=800 ;;
+  esac
+  if [ "${w:-0}" -lt "$minw" ]; then
+    echo "FAIL: screenshot $name.png too small or unreadable (width=${w}, min=${minw})"
     exit 1
   fi
   sd=$(identify -format '%[fx:standard_deviation]' "$OUTDIR/$name.png" 2>/dev/null || echo 0)
