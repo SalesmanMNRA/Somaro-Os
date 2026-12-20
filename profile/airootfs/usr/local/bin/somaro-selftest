@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# SoMaro live self-test: drives the desktop and captures evidence.
+set -u
+
+SERIAL=/dev/ttyS0
+SHOTDIR=/tmp/somaro-shots
+mkdir -p "$SHOTDIR"
+
+say() { printf '%s\n' "$*" > "$SERIAL"; printf '%s\n' "$*"; }
+
+# wait up to 180s for hyprctl monitors
+HIS=""
+export XDG_RUNTIME_DIR=/run/user/1000
+for i in $(seq 1 180); do
+    if [ -d "$XDG_RUNTIME_DIR/hypr" ]; then
+        HIS=$(ls "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+        if [ -n "$HIS" ]; then
+            export HYPRLAND_INSTANCE_SIGNATURE="$HIS"
+            if hyprctl monitors >/dev/null 2>&1; then
+                break
+            fi
+        fi
+    fi
+    sleep 1
+done
+
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] || ! hyprctl monitors >/dev/null 2>&1; then
+    say "SOMARO_FAIL hyprctl not ready after 180s"
+    exit 1
+fi
+
+# wait until plymouth/splash is gone
+for i in $(seq 1 60); do
+    if ! pgrep -x plymouth >/dev/null 2>&1 && ! pgrep -f plymouthd >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+sleep 5
+
+# record state
+hyprctl monitors -j > /tmp/hypr-monitors.json 2>&1 || true
+hyprctl clients -j > /tmp/hypr-clients.json 2>&1 || true
+hyprctl hyprpaper listactive > /tmp/hyprpaper-active.txt 2>&1 || true
+[ -f /tmp/hyprpaper.log ] && cp -f /tmp/hyprpaper.log /tmp/hyprpaper-copied.log 2>/dev/null || true
+
+# helper to grim as the live user
+grimshot() {
+    local out="$1"
+    runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim "$out" 2>/dev/null || true
+}
+
+# desktop
+say "SOMARO_MARKER desktop"
+sleep 2
+grimshot "$SHOTDIR/desktop.png"
+
+# kitty
+say "SOMARO_MARKER kitty_dispatch"
+hyprctl dispatch exec kitty >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+    if hyprctl clients -j 2>/dev/null | grep -q '"class": "kitty"'; then
+        break
+    fi
+    sleep 1
+done
+sleep 3
+say "SOMARO_MARKER kitty"
+sleep 2
+grimshot "$SHOTDIR/kitty.png"
+
+# calamares
+say "SOMARO_MARKER calamares_dispatch"
+hyprctl dispatch exec "somaro-installer" >/dev/null 2>&1 || true
+for i in $(seq 1 60); do
+    if hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+        break
+    fi
+    sleep 1
+done
+sleep 5
+say "SOMARO_MARKER calamares"
+sleep 2
+grimshot "$SHOTDIR/calamares.png"
+
+# sddm: stop, remove autologin, start, wait for greeter
+systemctl stop sddm >/dev/null 2>&1 || true
+rm -f /etc/sddm.conf.d/10-somaro.conf
+systemctl start sddm >/dev/null 2>&1 || true
+for i in $(seq 1 30); do
+    if pgrep -x sddm-greeter >/dev/null 2>&1; then
+        break
+    fi
+    sleep 1
+done
+sleep 5
+say "SOMARO_MARKER sddm-login"
+sleep 2
+grimshot "$SHOTDIR/sddm-login.png"
+
+# build report json
+HPA=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
+MONS=$(cat /tmp/hypr-monitors.json 2>/dev/null | tr '\n' ' ')
+CLIENTS=$(cat /tmp/hypr-clients.json 2>/dev/null | tr '\n' ' ')
+JSON=$(printf '{"hyprland_instance":"%s","hyprpaper_active":"%s","screenshots":["desktop.png","kitty.png","calamares.png","sddm-login.png"]}' "$HYPRLAND_INSTANCE_SIGNATURE" "$HPA")
+echo "$JSON" > /tmp/somaro-report.json
+say "SOMARO_REPORT $JSON"
+exit 0
