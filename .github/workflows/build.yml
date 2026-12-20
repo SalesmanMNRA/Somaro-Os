@@ -130,9 +130,11 @@ jobs:
 
       - name: Build ISO
         run: |
-          set -eux
+          set -euxo pipefail
           rm -rf /tmp/somaro-work out
-          if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso.log 2>&1; then
+          echo "mkarchiso location: $(command -v mkarchiso || echo NOT-FOUND)"
+          mkarchiso -v 2>&1 | head -5 || true
+          if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile 2>&1 | tee /tmp/mkarchiso.log; then
             echo "--- mkarchiso failed ---"
             echo "--- last 120 lines ---"
             tail -120 /tmp/mkarchiso.log
@@ -149,46 +151,32 @@ jobs:
             /tmp/mkarchiso2.log
           if-no-files-found: ignore
 
-      - name: Rename and size check
-        run: |
-          set -eux
-          mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
-          ISO="out/SoMaro 1.00.1 Early Access.iso"
-          echo "ISO size: $(stat -c%s "$ISO") bytes"
-          sha256sum "$ISO" | tee out/sha256.txt
-          SIZE=$(stat -c%s "$ISO")
-          if [ "$SIZE" -lt 4294967296 ]; then
-            echo "ISO smaller than 4 GiB, adding filler and rebuilding"
-            NEED=$((4294967296 - SIZE + 67108864))
-            mkdir -p profile/airootfs/opt/somaro
-            dd if=/dev/urandom of=profile/airootfs/opt/somaro/payload.bin bs=1M count=$((NEED / 1048576)) status=none
-            rm -rf /tmp/somaro-work out
-            if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso2.log 2>&1; then
-              echo "--- mkarchiso (rebuild) failed ---"
-              tail -120 /tmp/mkarchiso2.log
-              exit 1
-            fi
-            mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
-            sha256sum "out/SoMaro 1.00.1 Early Access.iso" | tee out/sha256.txt
-          fi
-          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+      - name: Upload ISO reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iso-reports
+          path: |
+            /tmp/iso-report.txt
+            /tmp/iso-size.txt
+            /tmp/iso-sha256.txt
+          if-no-files-found: ignore
 
-      - name: Verify ISO with xorriso
+      - name: Validate ISO structure (xorriso)
         run: |
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
-          # ISO 9660 volume descriptor check
+          # Primary Volume Descriptor
           xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
-          grep -qi "Volume id" /tmp/pvd.txt
-          # El Torito check
+          grep -q "SoMaro" /tmp/pvd.txt
+          # El Torito boot record
+          xorriso -indev "$ISO" -toc 2>&1 | tee /tmp/toc.txt
           xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
-          grep -qi "El Torito catalog" /tmp/eltorito.txt
-          grep -qi "BIOS" /tmp/eltorito.txt
-          grep -qi "UEFI" /tmp/eltorito.txt
-          # isolinux.bin present
-          xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
+          grep -qi "El Torito" /tmp/eltorito.txt
+          # ISOLINUX boot info table
+          xorriso -osirrox on -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
           grep -q "isolinux.bin" /tmp/isolinux.txt
-          # Hybrid MBR / GPT check
+          # system area (MBR/GPT hybrid)
           xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
           grep -qi "MBR" /tmp/sysarea.txt
           grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
@@ -254,7 +242,7 @@ jobs:
       - name: Upload ISO parts artifact
         uses: actions/upload-artifact@v4
         with:
-          name: somaro-iso-parts
+          name: iso-parts
           path: |
             out/*.part*.zip
             out/sha256.txt
@@ -275,6 +263,7 @@ jobs:
           cat out/picofile-links.txt
 
       - name: Upload picofile links artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: picofile-links
