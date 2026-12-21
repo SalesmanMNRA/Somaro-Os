@@ -101,7 +101,6 @@ jobs:
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
           for p in etc/skel/.bashrc etc/profile.d/somaro-shell.sh etc/calamares etc/skel etc/xdg etc/gtk-3.0 etc/gtk-4.0 usr/lib/somaro usr/share/wayland-sessions/somaro.desktop usr/share/somaro usr/share/wallpapers/somaro usr/share/fonts/vazirmatn usr/share/plymouth/themes/somaro usr/share/sddm/themes/somaro usr/share/themes/SoMaro-Dark usr/share/themes/SoMaro-Light; do rm -rf "profile/airootfs/$p"; done
-          rm -f profile/airootfs/usr/local/bin/somaro-*
           rm -f profile/airootfs/usr/share/applications/somaro-*.desktop
           test -s profile/airootfs/etc/machine-id
           chmod 0444 profile/airootfs/etc/machine-id

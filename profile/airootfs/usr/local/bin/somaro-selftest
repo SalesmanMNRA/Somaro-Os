@@ -18,6 +18,10 @@ sleep 5
 say "pgrep hyprpaper: $(pgrep -a hyprpaper || echo none)"
 grimshot(){ runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim "$1" 2>/dev/null || grim "$1" 2>/dev/null || true; }
 for i in $(seq 1 30); do hyprctl hyprpaper listactive 2>/dev/null | grep -q . && break; sleep 1; done
+hyprctl hyprpaper listactive > /tmp/hyprpaper-active.txt 2>&1 || true
+say "hyprpaper listactive: $(cat /tmp/hyprpaper-active.txt 2>/dev/null)"
+say "swaybg: $(pgrep -a swaybg 2>/dev/null || echo none)"
+say "wall log: $(cat /tmp/somaro-wall.log 2>/dev/null | tail -20)"
 say "pacman -Ql somaro-branding | grep -E 'sddm|themes|wallpapers' | head -20:"
 say "$(pacman -Ql somaro-branding 2>/dev/null | grep -E 'sddm|themes|wallpapers' | head -20)"
 say "ls -l /usr/share/sddm/themes/somaro:"
@@ -75,18 +79,59 @@ sleep 2
 # calamares
 say "SOMARO_MARKER calamares_dispatch"
 hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer" >/dev/null 2>&1 || true
-for i in $(seq 1 30); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
-if ! hyprctl clients -j 2>/dev/null | grep -qi calamares; then
- say "calamares not opened via dispatch; trying runuser fallback"
- runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
- for i in $(seq 1 40); do hyprctl clients -j 2>/dev/null | grep -qi calamares && break; sleep 1; done
+CALA_FOUND=0
+for i in $(seq 1 90); do
+  if hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+    CALA_FOUND=1
+    break
+  fi
+  sleep 1
+done
+if [ "$CALA_FOUND" = "0" ]; then
+  say "calamares not opened via dispatch; trying runuser fallback"
+  runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software somaro-installer >/tmp/calamares-launch.log 2>&1 &
+  for i in $(seq 1 90); do
+    if hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+      CALA_FOUND=1
+      break
+    fi
+    sleep 1
+  done
 fi
-sleep 5
+if hyprctl clients -j 2>/dev/null | grep -qi calamares; then
+  CALA_CLIENTS="calamares client present"
+else
+  CALA_CLIENTS="no calamares client"
+fi
+say "calamares clients json: $CALA_CLIENTS"
+say "installer log: $(cat /tmp/somaro-installer.log 2>/dev/null)"
+if [ "$CALA_FOUND" = "0" ]; then
+  say "calamares journal: $(journalctl -b --no-pager 2>/dev/null | grep -i calamares | tail -20)"
+  say "FAIL: no calamares client within 90s"
+  exit 1
+fi
+sleep 2
 hyprctl dispatch focuswindow class:calamares >/dev/null 2>&1 || true
 sleep 2
 runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-calamares.png 2>/dev/null || grim /tmp/shot-calamares.png 2>/dev/null || true
 cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
-say "installer log: $(cat /tmp/somaro-installer.log 2>/dev/null)"
+CALA_RED=$(python3 - /tmp/shot-calamares.png <<'PY'
+import sys
+from PIL import Image
+try:
+    im=Image.open(sys.argv[1]).convert("RGB")
+except Exception:
+    print(0); sys.exit(0)
+w,h=im.size
+n=0
+for y in range(min(120,h)):
+    for x in range(w):
+        r,g,b=im.getpixel((x,y))
+        if r>90 and r>g+30 and r>b+30: n+=1
+print(n)
+PY
+)
+say "CALAMARES_RED_HEADER: $CALA_RED"
 say "calamares journal: $(journalctl -b --no-pager 2>/dev/null | grep -i calamares | tail -20)"
 CD=$(imgdiff /tmp/shot-calamares.png /tmp/base-desktop.png)
 CDIFF=$(echo "$CD" | awk '{print $1}'); CSD=$(echo "$CD" | awk '{print $2}')
@@ -119,7 +164,18 @@ for f in desktop kitty calamares sddm-login; do
  say "GRIM_DIFF $f: diff=$(echo "$RES" | awk '{print $1}') stddev=$(echo "$RES" | awk '{print $2}')"
 done
 HPMARKER=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
-JSON=$(printf '{"hyprland_instance":"%s","hyprpaper_active":"%s","screenshots":["desktop.png","kitty.png","calamares.png","sddm-login.png"]}' "$HYPRLAND_INSTANCE_SIGNATURE" "$HPMARKER")
+SWAYBG_LINE=$(pgrep -a swaybg 2>/dev/null | tr '\n' ' ')
+export HYPRLAND_INSTANCE_SIGNATURE HPMARKER SWAYBG_LINE CALA_CLIENTS
+JSON=$(python3 -c "
+import json, os
+print(json.dumps({
+  'hyprland_instance': os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''),
+  'hyprpaper_active': os.environ.get('HPMARKER',''),
+  'wallpaper_painter': os.environ.get('SWAYBG_LINE',''),
+  'calamares_client': os.environ.get('CALA_CLIENTS',''),
+  'screenshots': ['desktop.png','kitty.png','calamares.png','sddm-login.png']
+}))
+")
 echo "$JSON" > /tmp/somaro-report.json
 say "SOMARO_REPORT $JSON"
 exit 0
