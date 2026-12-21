@@ -100,7 +100,9 @@ jobs:
           mkdir -p profile/airootfs/opt/somaro-repo
           cp localrepo/* profile/airootfs/opt/somaro-repo/
           sed -i "s#file:///opt/somaro-repo#file://$PWD/localrepo#" profile/pacman.conf
-          for p in etc/skel/.bashrc etc/profile.d/somaro-shell.sh etc/calamares etc/skel etc/xdg etc/gtk-3.0 etc/gtk-4.0 usr/local/bin/somaro-* usr/lib/somaro usr/share/applications/somaro-*.desktop usr/share/wayland-sessions/somaro.desktop usr/share/somaro usr/share/wallpapers/somaro usr/share/fonts/vazirmatn usr/share/plymouth/themes/somaro usr/share/sddm/themes/somaro usr/share/themes/SoMaro-Dark usr/share/themes/SoMaro-Light; do rm -rf "profile/airootfs/$p"; done
+          for p in etc/skel/.bashrc etc/profile.d/somaro-shell.sh etc/calamares etc/skel etc/xdg etc/gtk-3.0 etc/gtk-4.0 usr/lib/somaro usr/share/wayland-sessions/somaro.desktop usr/share/somaro usr/share/wallpapers/somaro usr/share/fonts/vazirmatn usr/share/plymouth/themes/somaro usr/share/sddm/themes/somaro usr/share/themes/SoMaro-Dark usr/share/themes/SoMaro-Light; do rm -rf "profile/airootfs/$p"; done
+          rm -f profile/airootfs/usr/local/bin/somaro-*
+          rm -f profile/airootfs/usr/share/applications/somaro-*.desktop
           test -s profile/airootfs/etc/machine-id
           chmod 0444 profile/airootfs/etc/machine-id
 
@@ -108,14 +110,23 @@ jobs:
         run: |
           set -euxo pipefail
           rm -rf /tmp/somaro-work out
-          echo "mkarchiso location: $(command -v mkarchiso || echo NOT-FOUND)"
-          mkarchiso -v 2>&1 | head -5 || true
           if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile 2>&1 | tee /tmp/mkarchiso.log; then
             echo "--- mkarchiso failed ---"
             echo "--- last 120 lines ---"
             tail -120 /tmp/mkarchiso.log
             exit 1
           fi
+
+      - name: Upload mkarchiso log
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkarchiso-log
+          path: |
+            /tmp/mkarchiso.log
+            /tmp/*.log
+          if-no-files-found: ignore
 
       - name: Rename and size check
         run: |
