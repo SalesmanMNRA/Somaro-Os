@@ -52,7 +52,8 @@ say "pre-shot pgrep hyprpaper: $(pgrep -a hyprpaper 2>/dev/null || echo none)"
 say "pre-shot pgrep swaybg: $(pgrep -a swaybg 2>/dev/null || echo none)"
 say "pre-shot wall log: $(cat /tmp/somaro-wall.log 2>/dev/null | tail -5)"
 sleep 15
-grimshot "$SHOTDIR/desktop.png"
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-desktop.png 2>/dev/null || grim /tmp/shot-desktop.png 2>/dev/null || true
+cp -f /tmp/shot-desktop.png "$SHOTDIR/desktop.png" 2>/dev/null || true
 # kitty
 say "SOMARO_MARKER kitty_dispatch"
 hyprctl dispatch exec "env LIBGL_ALWAYS_SOFTWARE=1 kitty" >/dev/null 2>&1 || true
@@ -117,7 +118,7 @@ if [ "$CALA_FOUND" = "0" ]; then
 fi
 sleep 2
 hyprctl dispatch focuswindow class:calamares >/dev/null 2>&1 || true
-sleep 2
+sleep 8
 runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-calamares.png 2>/dev/null || grim /tmp/shot-calamares.png 2>/dev/null || true
 cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
 CALA_RED=$(python3 - /tmp/shot-calamares.png <<'PY'
@@ -158,7 +159,8 @@ say "systemctl status sddm: $(systemctl status sddm --no-pager 2>&1 | tail -5)"
 say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
 say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
 sleep 2
-grimshot "$SHOTDIR/sddm-login.png"
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-sddm-login.png 2>/dev/null || grim /tmp/shot-sddm-login.png 2>/dev/null || true
+cp -f /tmp/shot-sddm-login.png "$SHOTDIR/sddm-login.png" 2>/dev/null || true
 cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
 cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
 say "shot files: $(ls -l /tmp/shot-*.png /tmp/base-desktop.png 2>&1)"
@@ -168,11 +170,15 @@ for f in desktop kitty calamares sddm-login; do
  RES=$(imgdiff "$img" /tmp/base-desktop.png)
  say "GRIM_DIFF $f: diff=$(echo "$RES" | awk '{print $1}') stddev=$(echo "$RES" | awk '{print $2}')"
 done
-export HYPRLAND_INSTANCE_SIGNATURE CALA_CLIENTS
+HPMARKER=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
+SWAYBG_LINE=$(pgrep -a swaybg 2>/dev/null | tr '\n' ' ')
+export HYPRLAND_INSTANCE_SIGNATURE HPMARKER SWAYBG_LINE CALA_CLIENTS
 JSON=$(python3 -c "
 import json, os
 print(json.dumps({
   'hyprland_instance': os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''),
+  'hyprpaper_active': os.environ.get('HPMARKER',''),
+  'wallpaper_painter': os.environ.get('SWAYBG_LINE',''),
   'calamares_client': os.environ.get('CALA_CLIENTS',''),
   'screenshots': ['desktop.png','kitty.png','calamares.png','sddm-login.png']
 }))
