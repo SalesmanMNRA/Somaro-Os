@@ -69,14 +69,12 @@ hl.config({
     dwindle = {
         preserve_split = true,
         smart_split = false,
-        pseudotile = true,
     },
     misc = {
         force_default_wallpaper = 0,
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         focus_on_activate = true,
-        vfr = true,
     },
     input = {
         kb_layout = "us,ir",
@@ -177,7 +175,7 @@ hl.window_rule({
     size = "1060 700",
 })
 hl.window_rule({
-    name = "somaro-wallpaper-size",
+    name = "somaro-welcome-size",
     match = { class = "^(somaro-wallpaper)$" },
     size = "900 620",
 })
@@ -192,7 +190,7 @@ hl.window_rule({
     size = "900 620",
 })
 hl.window_rule({
-    name = "suppress-maximize",
+    name = "somaro-splash-fullscreen",
     match = { class = ".*" },
     suppress_event = "maximize",
 })
