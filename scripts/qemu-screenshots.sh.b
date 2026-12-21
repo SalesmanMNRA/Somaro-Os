@@ -1,4 +1,3 @@
-ppm
 for ppm in "$OUTDIR"/*.ppm; do
   [ -f "$ppm" ] || continue
   if command -v convert >/dev/null 2>&1; then convert "$ppm" "${ppm%.ppm}.png" && rm -f "$ppm"; fi
