@@ -246,8 +246,6 @@ jobs:
           {
             echo "ISO size: $(stat -c%s "$ISO") bytes"
             echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
-            echo "ISO size: $(stat -c%s "$ISO") bytes"
-            echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
             echo "Run number: ${GITHUB_RUN_NUMBER}"
             echo "Commit: ${GITHUB_SHA}"
           } > tests/screenshots/FINAL_SUMMARY.txt
