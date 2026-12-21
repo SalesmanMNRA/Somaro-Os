@@ -162,8 +162,14 @@ if not flat:
     # wallpaper painter check: pass if wallpaper pixels pass AND
     # (hyprpaper_active mentions somaro-dark-glass.png OR (swaybg running AND wall log mentions somaro-dark-glass.png))
     has_ref = "somaro-dark-glass.png" in serial
-    has_swaybg = "swaybg" in serial.lower()
-    has_hyprpaper = "hyprpaper" in serial.lower()
+    # Real evidence only: pgrep lines must show a running process (not 'none')
+    # and the wall log must name the wallpaper. Empty values never pass.
+    hyprpaper_ev = [l for l in serial.splitlines() if "pgrep hyprpaper" in l.lower() or l.lower().strip().startswith("hyprpaper:")]
+    swaybg_ev = [l for l in serial.splitlines() if "pgrep swaybg" in l.lower() or "swaybg:" in l.lower()]
+    wall_log_ev = [l for l in serial.splitlines() if "wall log" in l.lower()]
+    hypr_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in hyprpaper_ev)
+    swaybg_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in swaybg_ev)
+    wall_ok = any("somaro-dark-glass.png" in l for l in wall_log_ev)
     if not has_ref:
         print("FAIL: wallpaper painter: somaro-dark-glass.png not found in serial")
         print("--- hyprpaper evidence ---")
@@ -174,17 +180,23 @@ if not flat:
         for line in serial.splitlines():
             if "swaybg" in line.lower():
                 print(line)
+        print("--- wall log evidence ---")
+        for line in wall_log_ev:
+            print(line)
         sys.exit(1)
-    if not (has_swaybg or has_hyprpaper):
-        print("FAIL: wallpaper painter: no swaybg or hyprpaper process evidence in serial")
+    if not (hypr_ok or swaybg_ok):
+        print("FAIL: wallpaper painter: no running swaybg/hyprpaper process evidence (empty or 'none')")
         print("--- hyprpaper evidence ---")
-        for line in serial.splitlines():
-            if "hyprpaper" in line.lower():
-                print(line)
+        for line in hyprpaper_ev:
+            print(line)
         print("--- swaybg evidence ---")
-        for line in serial.splitlines():
-            if "swaybg" in line.lower():
-                print(line)
+        for line in swaybg_ev:
+            print(line)
+        sys.exit(1)
+    if not wall_ok:
+        print("FAIL: wallpaper painter: wall log does not name somaro-dark-glass.png")
+        for line in wall_log_ev:
+            print(line)
         sys.exit(1)
 
 # sddm: diff > 200000
