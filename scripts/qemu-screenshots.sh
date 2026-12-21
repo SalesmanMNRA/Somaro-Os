@@ -7,7 +7,7 @@ out="$d/qemu-run.sh"
 [ -f "$gz" ] || { echo "missing $gz"; exit 1; }
 gunzip -c "$gz" > "$out"
 got="$(sha256sum "$out" | cut -d' ' -f1)"
-want="408d14de4cd7e3415077be09f32c30d3f7e4f4d1ba82b4450bd5d4c39e2f22d8"
+want="bced75566f16d0b7af25b1ad1ac550a23d05a2cde594b02246f52de843226b1d"
 if [ "$got" != "$want" ]; then
   echo "boot script sha256 mismatch: got $got want $want"
   exit 1
