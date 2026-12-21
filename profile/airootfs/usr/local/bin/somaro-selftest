@@ -168,15 +168,11 @@ for f in desktop kitty calamares sddm-login; do
  RES=$(imgdiff "$img" /tmp/base-desktop.png)
  say "GRIM_DIFF $f: diff=$(echo "$RES" | awk '{print $1}') stddev=$(echo "$RES" | awk '{print $2}')"
 done
-HPMARKER=$(cat /tmp/hyprpaper-active.txt 2>/dev/null | tr '\n' ' ')
-SWAYBG_LINE=$(pgrep -a swaybg 2>/dev/null | tr '\n' ' ')
-export HYPRLAND_INSTANCE_SIGNATURE HPMARKER SWAYBG_LINE CALA_CLIENTS
+export HYPRLAND_INSTANCE_SIGNATURE CALA_CLIENTS
 JSON=$(python3 -c "
 import json, os
 print(json.dumps({
   'hyprland_instance': os.environ.get('HYPRLAND_INSTANCE_SIGNATURE',''),
-  'hyprpaper_active': os.environ.get('HPMARKER',''),
-  'wallpaper_painter': os.environ.get('SWAYBG_LINE',''),
   'calamares_client': os.environ.get('CALA_CLIENTS',''),
   'screenshots': ['desktop.png','kitty.png','calamares.png','sddm-login.png']
 }))
