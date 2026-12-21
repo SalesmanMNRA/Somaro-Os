@@ -229,4 +229,4 @@ wait "$QPID" 2>/dev/null || true
 kill "$DWATCHER" 2>/dev/null || true
 kill "$WPID" 2>/dev/null || true
 
-# convert any remaining
+# convert any remaining ppm to png
