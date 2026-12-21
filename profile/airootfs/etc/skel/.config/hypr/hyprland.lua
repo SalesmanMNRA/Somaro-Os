@@ -20,7 +20,7 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
     hl.exec_cmd("sh -c 'hyprpaper > /tmp/hyprpaper.log 2>&1'")
-    hl.exec_cmd("sh -c 'sleep 2; hyprctl hyprpaper wallpaper \",/usr/share/wallpapers/somaro/somaro-dark-glass.png\"; echo somaro-dark-glass.png > /tmp/somaro-wall.log'")
+    hl.exec_cmd("sh -c 'sleep 2; hyprctl hyprpaper wallpaper \" ,/usr/share/wallpapers/somaro/somaro-dark-glass.png\"; echo somaro-dark-glass.png > /tmp/somaro-wall.log'")
     hl.exec_cmd("sh -c 'sleep 4; swaybg -i /usr/share/wallpapers/somaro/somaro-dark-glass.png -m fill &'")
     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")
@@ -35,7 +35,7 @@ hl.config({
     general = {
         gaps_in = 6,
         gaps_out = 12,
-        border_size = 2,
+        border_size = 3,
         col = {
             active_border = { colors = { "rgba(ffd60aff)", "rgba(e11d2eff)" }, angle = 45 },
             inactive_border = "rgba(2a2a33cc)",
@@ -175,7 +175,7 @@ hl.window_rule({
     size = "1060 700",
 })
 hl.window_rule({
-    name = "somaro-welcome-size",
+    name = "somaro-wallpaper-size",
     match = { class = "^(somaro-wallpaper)$" },
     size = "900 620",
 })
@@ -187,10 +187,10 @@ hl.window_rule({
 hl.window_rule({
     name = "somaro-splash-fullscreen",
     match = { class = "^(somaro-splash)$" },
-    size = "900 620",
+    fullscreen = true,
 })
 hl.window_rule({
-    name = "somaro-splash-fullscreen",
+    name = "suppress-maximize",
     match = { class = ".*" },
     suppress_event = "maximize",
 })
