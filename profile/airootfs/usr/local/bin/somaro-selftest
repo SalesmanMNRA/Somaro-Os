@@ -48,7 +48,10 @@ print("%d %.4f"%(n,sd))
 PY
 }
 say "SOMARO_MARKER desktop"
-sleep 2
+say "pre-shot pgrep hyprpaper: $(pgrep -a hyprpaper 2>/dev/null || echo none)"
+say "pre-shot pgrep swaybg: $(pgrep -a swaybg 2>/dev/null || echo none)"
+say "pre-shot wall log: $(cat /tmp/somaro-wall.log 2>/dev/null | tail -5)"
+sleep 15
 grimshot "$SHOTDIR/desktop.png"
 # kitty
 say "SOMARO_MARKER kitty_dispatch"
