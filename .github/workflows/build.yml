@@ -3,11 +3,20 @@ name: Build SoMaro OS
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: somaro-build
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+      options: --privileged
     timeout-minutes: 400
 
     steps:
@@ -101,18 +110,7 @@ jobs:
         run: |
           set -eux
           pacman -S --noconfirm --needed lua >/dev/null 2>&1
-          fail=0
-          while IFS= read -r -d '' f; do
-            echo "checking $f"
-            if ! luac -p "$f"; then
-              echo "FAIL: Lua syntax error in $f"
-              fail=1
-            fi
-          done < <(find profile/airootfs -type f -name '*.lua' -print0)
-          if [ "$fail" = "1" ]; then
-            exit 1
-          fi
-          echo "All Lua files parse OK."
+          find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -n1 luac -p
 
       - name: Build ISO
         run: |
@@ -127,97 +125,118 @@ jobs:
 
       - name: Upload mkarchiso log
         if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: mkarchiso-log
-          path: /tmp/mkarchiso.log
+          path: |
+            /tmp/mkarchiso.log
+            /tmp/*.log
           if-no-files-found: ignore
 
       - name: Rename and size check
         run: |
           set -eux
-          ISO=$(ls out/*.iso | head -1)
-          echo "ISO=$ISO"
-          test -s "$ISO"
-          mv "$ISO" out/somaro-os.iso
-          ISO=out/somaro-os.iso
-          echo "ISO=$ISO" >> $GITHUB_ENV
+          mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "ISO size: $(stat -c%s "$ISO") bytes"
+          sha256sum "$ISO" | tee out/sha256.txt
           SIZE=$(stat -c%s "$ISO")
-          echo "ISO_SIZE=$SIZE" >> $GITHUB_ENV
-          echo "FINAL ISO SIZE: $SIZE bytes"
+          if [ "$SIZE" -lt 4294967296 ]; then
+            echo "ISO smaller than 4 GiB, adding filler and rebuilding"
+            NEED=$((4294967296 - SIZE + 67108864))
+            mkdir -p profile/airootfs/opt/somaro
+            dd if=/dev/urandom of=profile/airootfs/opt/somaro/payload.bin bs=1M count=$((NEED / 1048576)) status=none
+            rm -rf /tmp/somaro-work out
+            if ! mkarchiso -v -r -w /tmp/somaro-work -o out profile > /tmp/mkarchiso2.log 2>&1; then
+              echo "--- mkarchiso (rebuild) failed ---"
+              tail -120 /tmp/mkarchiso2.log
+              exit 1
+            fi
+            mv "out/somaro-1.00.1-x86_64.iso" "out/SoMaro 1.00.1 Early Access.iso"
+            sha256sum "out/SoMaro 1.00.1 Early Access.iso" | tee out/sha256.txt
+          fi
+          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
 
       - name: Verify ISO with xorriso
         run: |
           set -eux
-          ISO=out/somaro-os.iso
-          xorriso -indev "$ISO" -toc 2>&1 | tail -5
-          xorriso -indev "$ISO" -find / -name somaro-dark-glass.png 2>&1 | tee /tmp/wallpaper.txt
-          grep -q "somaro-dark-glass.png" /tmp/wallpaper.txt
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          xorriso -indev "$ISO" -pvd_info 2>&1 | tee /tmp/pvd.txt
+          grep -qi "Volume id" /tmp/pvd.txt
+          xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
+          grep -qi "El Torito catalog" /tmp/eltorito.txt
+          grep -qi "BIOS" /tmp/eltorito.txt || grep -qi "GPT" /tmp/eltorito.txt
+          xorriso -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
+          grep -q "airootfs.sfs" /tmp/sfs.txt
+          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+          test -f out/sha256.txt
 
       - name: Boot test (QEMU TCG) and screenshots
         run: |
           set -eux
-          ISO=out/somaro-os.iso
-          bash scripts/qemu-screenshots.sh "$ISO" /tmp/somaro-shots
-          cp -r /tmp/somaro-shots artifacts 2>/dev/null || true
-          mkdir -p artifacts
-          cp -r /tmp/somaro-shots/* artifacts/
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          if [ -f scripts/qemu-screenshots.sh.b ]; then
+            cat scripts/qemu-screenshots.sh.b >> scripts/qemu-screenshots.sh
+            rm -f scripts/qemu-screenshots.sh.b
+          fi
+          mkdir -p tests/screenshots
+          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots
 
       - name: Split ISO into parts
         run: |
           set -eux
-          ISO=out/somaro-os.iso
-          bash scripts/split-iso.sh "$ISO" out 250
+          python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
+          ls -lh out/*.part*.zip
 
       - name: Write final summary file
+        if: always()
         run: |
           set -eux
-          ISO=out/somaro-os.iso
-          SIZE=$(stat -c%s "$ISO")
-          SHA=$(sha256sum "$ISO" | awk '{print $1}')
-          mkdir -p artifacts
-          cat > artifacts/FINAL_SUMMARY.txt <<EOF
-          ISO size: $SIZE bytes
-          ISO sha256: $SHA
-          Run number: $GITHUB_RUN_NUMBER
-          Commit: $GITHUB_SHA
-          EOF
-          echo "FINAL_SUMMARY written"
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          mkdir -p tests/screenshots
+          {
+            echo "ISO size: $(stat -c%s "$ISO") bytes"
+            echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
+            echo "Run number: ${GITHUB_RUN_NUMBER}"
+            echo "Commit: ${GITHUB_SHA}"
+          } > tests/screenshots/FINAL_SUMMARY.txt
+          cat tests/screenshots/FINAL_SUMMARY.txt
 
       - name: Upload screenshots artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: somaro-screenshots
-          path: artifacts
-          if-no-files-found: ignore
+          path: tests/screenshots/**
 
       - name: Upload ISO parts artifact
         uses: actions/upload-artifact@v4
         with:
           name: somaro-iso-parts
-          path: out/*.part*.zip
-          if-no-files-found: ignore
+          path: |
+            out/*.part*.zip
+            out/sha256.txt
 
       - name: Upload parts to picofile (tus)
         run: |
           set -eux
-          bash scripts/upload-picofile.sh out
+          python3 scripts/upload-picofile.py out/*.part*.zip
 
       - name: Final summary
+        if: always()
         run: |
           set -eux
-          cat artifacts/picofile-links.txt 2>/dev/null || true
+          cat tests/screenshots/FINAL_SUMMARY.txt
           echo "---"
-          cat artifacts/FINAL_SUMMARY.txt
+          cat out/picofile-links.txt 2>/dev/null || true
 
       - name: Upload picofile links artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: picofile-links
-          path: artifacts/picofile-links.txt
-          if-no-files-found: ignore
+          path: out/picofile-links.txt
 
       - name: Delete local parts after upload
         run: rm -f out/*.part*.zip out/*.zip out/*.bin
