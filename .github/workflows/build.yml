@@ -114,8 +114,11 @@ jobs:
             exit 1
           fi
           luac -v
-          find profile/airootfs -type f -name '*.lua' -print0 | while IFS= read -r -d '' f; do echo "checking $f"; done
-          n=$(find profile/airootfs -type f -name '*.lua' | wc -l)
+          n=0
+          while IFS= read -r -d '' f; do
+            echo "checking $f"
+            n=$((n+1))
+          done < <(find profile/airootfs -type f -name '*.lua' -print0)
           find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac -p
           echo "LUA CHECK OK: $n files"
 
@@ -173,10 +176,16 @@ jobs:
           grep -qi "Volume id" /tmp/pvd.txt
           xorriso -indev "$ISO" -report_el_torito plain 2>&1 | tee /tmp/eltorito.txt
           grep -qi "El Torito catalog" /tmp/eltorito.txt
-          grep -qi "BIOS" /tmp/eltorito.txt || grep -qi "GPT" /tmp/eltorito.txt
-          xorriso -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
+          grep -qi "BIOS" /tmp/eltorito.txt
+          grep -qi "UEFI" /tmp/eltorito.txt
+          xorriso -indev "$ISO" -find / -name isolinux.bin 2>&1 | tee /tmp/isolinux.txt
+          grep -q "isolinux.bin" /tmp/isolinux.txt
+          xorriso -indev "$ISO" -report_system_area plain 2>&1 | tee /tmp/sysarea.txt
+          grep -qi "MBR" /tmp/sysarea.txt
+          grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
+          xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
           grep -q "airootfs.sfs" /tmp/sfs.txt
-          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+          test "$(stat -c%s "$ISO")" -ge 4294967296
           test -f out/sha256.txt
 
       - name: Boot test (QEMU TCG) and screenshots
@@ -184,7 +193,13 @@ jobs:
           set -eux
           ISO="out/SoMaro 1.00.1 Early Access.iso"
           if [ -f scripts/qemu-screenshots.sh.b ]; then
-            cat scripts/qemu-screenshots.sh.b >> scripts/qemu-screenshots.sh
+            cat scripts/qemu-screenshots.sh scripts/qemu-screenshots.sh.b > /tmp/q.sh
+            bash -n /tmp/q.sh
+            test "$(grep -c '^# convert any remaining ppm to png$' /tmp/q.sh)" -eq 1
+            test "$(grep -c '^for ppm in "$OUTDIR"/\*.ppm; do$' /tmp/q.sh)" -eq 1
+            sed -n '225,240p' /tmp/q.sh
+            echo "SEAM CHECK OK: $(wc -l < /tmp/q.sh) lines"
+            cp /tmp/q.sh scripts/qemu-screenshots.sh
             rm -f scripts/qemu-screenshots.sh.b
           fi
           mkdir -p tests/screenshots
@@ -234,12 +249,13 @@ jobs:
         if: always()
         run: |
           set -eux
-          cat tests/screenshots/FINAL_SUMMARY.txt
-          echo "---"
-          cat out/picofile-links.txt 2>/dev/null || true
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          echo "FINAL ISO SIZE: $(stat -c%s "$ISO") bytes"
+          echo "FINAL ISO SHA256: $(sha256sum "$ISO" | awk '{print $1}')"
+          echo "PARTS:"
+          cat out/picofile-links.txt
 
       - name: Upload picofile links artifact
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: picofile-links
