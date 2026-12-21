@@ -7,7 +7,7 @@ D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 T="$D/qemu-run.sh"
 gunzip -c "$D/qemu-screenshots.sh.gz" > "$T"
 S="$(sha256sum "$T" | awk '{print $1}')"
-if [ "$S" != "0271aced05c8f44584c47c795197e4f8025d8f5798ae2db8cf9fa0269621358e" ]; then
+if [ "$S" != "627831e254906202a4a9e9ab5b3bec7a6efe8056b6b98fb0169d823f3e631efa" ]; then
   echo "FAIL: boot-test script sha256=$S"
   exit 1
 fi

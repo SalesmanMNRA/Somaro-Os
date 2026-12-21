@@ -74,7 +74,7 @@ def calamares_welcome():
     im = Image.new("RGB", (w, h), (15, 10, 20))
     d = ImageDraw.Draw(im)
     # red header band
-    d.rectangle((0, 0, w, 60), fill=(200, 30, 30))
+    d.rectangle((0, 0, w, 96), fill=(200, 30, 30))
     mark = make_mark(128)
     im.paste(mark, (w // 2 - 64, 120), mark)
     return im

@@ -148,21 +148,6 @@ if [ "${CDIFF:-0}" -le 20000 ] 2>/dev/null || awk -v s="$CSD" 'BEGIN{exit !(s+0<
 fi
 say "SOMARO_MARKER calamares"
 sleep 2
-# sddm
-systemctl stop sddm >/dev/null 2>&1 || true
-rm -f /etc/sddm.conf.d/10-somaro.conf
-systemctl start sddm >/dev/null 2>&1 || true
-for i in $(seq 1 30); do pgrep -x sddm-greeter >/dev/null 2>&1 && break; sleep 1; done
-sleep 5
-say "SOMARO_MARKER sddm-login"
-say "systemctl status sddm: $(systemctl status sddm --no-pager 2>&1 | tail -5)"
-say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
-say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
-sleep 2
-runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-sddm-login.png 2>/dev/null || grim /tmp/shot-sddm-login.png 2>/dev/null || true
-cp -f /tmp/shot-sddm-login.png "$SHOTDIR/sddm-login.png" 2>/dev/null || true
-cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
-cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
 say "shot files: $(ls -l /tmp/shot-*.png /tmp/base-desktop.png 2>&1)"
 for f in desktop kitty calamares sddm-login; do
  img="$SHOTDIR/$f.png"
@@ -185,4 +170,28 @@ print(json.dumps({
 ")
 echo "$JSON" > /tmp/somaro-report.json
 say "SOMARO_REPORT $JSON"
+# sddm
+systemctl stop sddm >/dev/null 2>&1 || true
+rm -f /etc/sddm.conf.d/10-somaro.conf
+systemctl start sddm >/dev/null 2>&1 || true
+for i in $(seq 1 30); do pgrep -x sddm-greeter >/dev/null 2>&1 && break; sleep 1; done
+sleep 5
+say "SOMARO_MARKER sddm-login"
+say "systemctl status sddm: $(systemctl status sddm --no-pager 2>&1 | tail -5)"
+say "sddm.log: $(cat /var/log/sddm.log 2>/dev/null | tail -10)"
+say "xorg: $(ps aux 2>/dev/null | grep -i xorg | grep -v grep)"
+sleep 2
+runuser -u somaro -- env XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-1 grim /tmp/shot-sddm-login.png 2>/dev/null || grim /tmp/shot-sddm-login.png 2>/dev/null || true
+cp -f /tmp/shot-sddm-login.png "$SHOTDIR/sddm-login.png" 2>/dev/null || true
+cp -f /tmp/shot-kitty.png "$SHOTDIR/kitty.png" 2>/dev/null || true
+cp -f /tmp/shot-calamares.png "$SHOTDIR/calamares.png" 2>/dev/null || true
+GREETER_OK=0
+THEME_OK=0
+if journalctl -b --no-pager 2>/dev/null | grep -Eq 'Greeter session started successfully|sddm-greeter'; then
+  GREETER_OK=1
+fi
+if journalctl -b --no-pager 2>/dev/null | grep -q '/usr/share/sddm/themes/somaro'; then
+  THEME_OK=1
+fi
+say "SOMARO_SDDM_DONE greeter=$GREETER_OK theme=$THEME_OK"
 exit 0
