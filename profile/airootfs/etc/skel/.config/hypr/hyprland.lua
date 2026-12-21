@@ -19,9 +19,9 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 -- --- autostart
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
-    hl.exec_cmd("sh -c 'hyprpaper > /tmp/hyprpaper.log 2>&1'")
-    hl.exec_cmd("sh -c 'sleep 2; hyprctl hyprpaper preload /usr/share/wallpapers/somaro/somaro-dark-glass.png; hyprctl hyprpaper wallpaper \",/usr/share/wallpapers/somaro/somaro-dark-glass.png\"; echo somaro-dark-glass.png > /tmp/somaro-wall.log'")
-    hl.exec_cmd("sh -c 'sleep 4; hyprctl hyprpaper listactive 2>/dev/null | grep -q somaro-dark-glass || { swaybg -i /usr/share/wallpapers/somaro/somaro-dark-glass.png -m fill & echo "swaybg fallback" >> /tmp/somaro-wall.log; }'")
+    hl.exec_cmd("hyprpaper")
+    hl.exec_cmd("sh -c 'sleep 2; hyprctl hyprpaper wallpaper \",/usr/share/wallpapers/somaro/somaro-dark-glass.png\"; echo somaro-dark-glass.png > /tmp/somaro-wall.log'")
+    hl.exec_cmd("sh -c 'sleep 4; hyprctl hyprpaper listactive 2>/dev/null | grep -q somaro-dark-glass || swaybg -i /usr/share/wallpapers/somaro/somaro-dark-glass.png -m fill &'")
     hl.exec_cmd("waybar")
     hl.exec_cmd("mako")
     hl.exec_cmd("hypridle")
@@ -69,12 +69,14 @@ hl.config({
     dwindle = {
         preserve_split = true,
         smart_split = false,
+        pseudotile = true,
     },
     misc = {
         force_default_wallpaper = 0,
         disable_hyprland_logo = true,
         disable_splash_rendering = true,
         focus_on_activate = true,
+        vfr = true,
     },
     input = {
         kb_layout = "us,ir",
@@ -187,7 +189,7 @@ hl.window_rule({
 hl.window_rule({
     name = "somaro-splash-fullscreen",
     match = { class = "^(somaro-splash)$" },
-    fullscreen = true,
+    size = "900 620",
 })
 hl.window_rule({
     name = "suppress-maximize",
