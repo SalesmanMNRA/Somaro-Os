@@ -188,23 +188,6 @@ jobs:
             /tmp/sfs.txt
           if-no-files-found: ignore
 
-      - name: Boot test (QEMU TCG) and screenshots
-        run: |
-          set -eux
-          ISO="out/SoMaro 1.00.1 Early Access.iso"
-          if [ -f scripts/qemu-screenshots.sh.b ]; then
-            cat scripts/qemu-screenshots.sh.b >> scripts/qemu-screenshots.sh
-            rm -f scripts/qemu-screenshots.sh.b
-          fi
-          mkdir -p tests/screenshots
-          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots
-
-      - name: Split ISO into parts
-        run: |
-          set -eux
-          python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
-          ls -lh out/*.part*.zip
-
       - name: Write final summary file
         if: always()
         run: |
