@@ -13,6 +13,8 @@ for i in $(seq 1 180); do
  sleep 1
 done
 [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && { say "SOMARO_FAIL no hypr"; exit 1; }
+say "hyprctl configerrors: $(hyprctl configerrors 2>&1 | tr '\n' ' ')"
+say "hyprpaper log: $(cat /tmp/hyprpaper.log 2>/dev/null | tail -5)"
 for i in $(seq 1 60); do pgrep -x plymouthd >/dev/null 2>&1 || pgrep -f plymouthd >/dev/null 2>&1 || break; sleep 1; done
 sleep 5
 say "pgrep hyprpaper: $(pgrep -a hyprpaper || echo none)"
