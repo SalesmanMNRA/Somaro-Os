@@ -83,7 +83,7 @@ from PIL import Image
 try:
     im=Image.open(sys.argv[1]).convert("RGB")
 except Exception:
-    print("0 0"); sys.exit(0)
+    print("0 0 0"); sys.exit(0)
 w,h=im.size
 vals=[]
 for y in range(h):
@@ -92,13 +92,19 @@ for y in range(h):
         vals.append((r+g+b)/3.0)
 m=sum(vals)/len(vals)
 s=(sum((v-m)**2 for v in vals)/len(vals))**0.5
-print("%.4f %.4f"%(m,s))
+# centre 25% R-channel stddev (matches wallpaper region)
+cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
+cvals=[im.getpixel((x,y))[0] for y in range(cy0,cy1) for x in range(cx0,cx1)]
+cm=sum(cvals)/len(cvals)
+cs=(sum((v-cm)**2 for v in cvals)/len(cvals))**0.5
+print("%.4f %.4f %.4f"%(m,s,cs))
 PY
 )
     mean=$(echo "$stats" | awk '{print $1}')
     sd=$(echo "$stats" | awk '{print $2}')
-    echo "desktop attempt $n: mean=$mean stddev=$sd"
-    pass=$(awk -v s="$sd" 'BEGIN { print (s+0 > 12.0) ? 1 : 0 }')
+    csd=$(echo "$stats" | awk '{print $3}')
+    echo "desktop attempt $n: mean=$mean stddev=$sd centre_sd=$csd"
+    pass=$(awk -v s="$csd" 'BEGIN { print (s+0 > 9.0) ? 1 : 0 }')
     if [ "$pass" = "1" ]; then
       passed=1
       break
