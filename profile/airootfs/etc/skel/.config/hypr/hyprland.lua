@@ -1,6 +1,6 @@
 -- SoMaro OS 1.00.1 Early Access - Hyprland (Lua, Hyprland 0.57+)
 -- Cyber red, deep black, electric yellow.
-local mod = "SuPER"
+local mod = "SUPER"
 local terminal = "kitty"
 local browser = "firefox"
 local launcher = "wofi --show drun"
@@ -19,7 +19,7 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 -- --- autostart
 hl.on("hyprland.start", function()
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
-    hl.exec_cmd("sh -c 'echo starting hyprpaper > /tmp/hyprpaper.log; nohup lyprpaper >> /tmp/hyprpaper.log 2>&1 & echo $! > /tmp/hyprpaper.pid'")
+    hl.exec_cmd("sh -c 'echo starting hyprpaper > /tmp/hyprpaper.log; nohup hyprpaper >> /tmp/hyprpaper.log 2>&1 & echo $! > /tmp/hyprpaper.pid'")
     hl.exec_cmd("sh -c 'sleep 2; hyprctl hyprpaper preload /usr/share/wallpapers/somaro/somaro-dark-glass.png; hyprctl hyprpaper wallpaper \",/usr/share/wallpapers/somaro/somaro-dark-glass.png\"; echo somaro-dark-glass.png > /tmp/somaro-wall.log'")
     hl.exec_cmd("sh -c 'sleep 4; echo starting swaybg > /tmp/swaybg.log; nohup swaybg -i /usr/share/wallpapers/somaro/somaro-dark-glass.png -m fill >> /tmp/swaybg.log 2>&1 & echo $! > /tmp/swaybg.pid'")
     hl.exec_cmd("sh -c 'echo starting waybar > /tmp/waybar.log; nohup waybar >> /tmp/waybar.log 2>&1 & echo $! > /tmp/waybar.pid'")
@@ -96,7 +96,7 @@ hl.config({
     },
 })
 
-hl.curve("somaro", { type = "bezter", points = { { 0.22, 1 }, { 0.36, 1 } } })
+hl.curve("somaro", { type = "bezier", points = { { 0.22, 1 }, { 0.36, 1 } } })
 
 hl.animation({ leaf = "windows", enabled = true, speed = 5, bezier = "somaro" })
 hl.animation({ leaf = "windowsOut", enabled = true, speed = 4, bezier = "somaro", style = "popin 85%" })
@@ -123,85 +123,4 @@ hl.bind(mod .. " + S", hl.dsp.exec_cmd("somaro-screenshot"))
 hl.bind(mod .. " + V", hl.dsp.exec_cmd("somaro-clipboard"))
 hl.bind(mod .. " + slash", hl.dsp.exec_cmd("somaro-keys"))
 hl.bind(mod .. " + G", hl.dsp.exec_cmd("somaro-gaming"))
-hl.bind(mod .. " + U", hl.dsp.exec_cmd("somaro-update"))
-hl.bind(mod .. " + F", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + F", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mod .. " + P", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + J", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + left", hl.dsp.focus(workspace = 1))
-hl.bind(mod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mod .. " + up", hl.dsp.focus({ direction = "up" }))
-hl.bind(mod .. " + down", hl.dsp.focus({ direction = "down" }))
-hl.bind(mod .. " + SHIFT + left", hl.dsp.window.move({ direction = "left" }))
-hl.bind(mod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
-hl.bind(mod .. " + SHIFT + up", hl.dsp.window.move({ direction = "up" }))
-hl.bind(mod .. " + SHIFT + down", hl.dsp.window.move({ direction = "down" }))
-hl.bind(mod .. " + 1", hl.dsp.focus(workspace = 1))
-hl.bind(mod .. " + 2", hl.dsp.focus({ workspace = 2 }))
-hl.bind(mod .. " + 3", hl.dsp.focus(workspace = 3))
-hl.bind(mod .. " + 4", hl.dsp.focus({ workspace = 4 }))
-hl.bind(mod .. " + 5", hl.dsp.focus(workspace = 5))
-hl.bind(mod .. " + 6", hl.dsp.focus({ workspace = 6 }))
-hl.bind(mod .. " + SHIFT + 1", hl.dsp.window.move({ workspace = 1 }))
-hl.bind(mod .. " + SHIFT + 2", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 3", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 4", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 5", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 6", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + mouse_up", hl.dsp.focus(workspace = "e-1" }))
-hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-hl.bind("PRINT", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true, repeating = true })
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set +10%"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 10%-"), { locked = true, repeating = true })
-
--- --- window rules
-hl.window_rule({
-    name = "somaro-float",
-    match = { class = "^(somaro-.*)" },
-    float = true,
-    center = true,
-})
-hl.window_rule({
-    name = "somaro-welcome-size",
-    match = { class = "^(somaro-welcome)$" },
-    size = "1060 700",
-})
-hl.window_rule({
-    name = "somaro-wallpaper-size",
-    match = { class = "^(somaro-wallpaper)$" },
-    size = "900 620",
-})
-hl.window_rule({
-    name = "somaro-small-size",
-    match = { class = "^(somaro-power|somaro-keys|somaro-clipboard)$" },
-    size = "720 520",
-})
-hl.window_rule({
-    name = "somaro-splash-fullscreen",
-    match = { class = "^(somaro-splash)$" },
-    fullscreen = true,
-})
-hl.bind(mod .. " + SHIFT + 1", hl.dsp.window.move({ workspace = 1 }))
-hl.bind(mod .. " + SHIFT + 2", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 3", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 4", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 5", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.bind(mod .. " + SHIFT + 6", hl.dsp.exec_cmd("somaro-screenshot full"))
-hl.window_rule({
-    name = "suppress-maximize",
-    match = { class = ".*" },
-    suppress_event = "maximize",
-})
-
--- --- layer rules
-hl.layer_rule({ match = { namespace = "waybar" }, blur = true, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "wofi" }, blur = true, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "waybar" }, animation = "slide top" })
+hl.bind(mod .. " + U
