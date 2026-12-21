@@ -66,6 +66,10 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
 export WALLPAPER_FILE="$REPO_ROOT/profile/airootfs/usr/share/wallpapers/somaro/somaro-dark-glass.png"
+echo "=== wallpaper painter evidence (from guest serial) ==="
+grep -iE "hyprpaper|swaybg|wall log|pgrep (hyprpaper|swaybg)|pre-shot" "$OUTDIR/qemu-serial.log" 2>/dev/null | head -40
+echo "WALLPAPER_FILE=$WALLPAPER_FILE"
+ls -l "$WALLPAPER_FILE" 2>&1 || true
 python3 - "$OUTDIR" <<'PY'
 import sys, os
 from PIL import Image
@@ -85,6 +89,7 @@ desktop_orig = load("desktop.png")
 desktop = crop(desktop_orig)
 sddm = crop(load("sddm-login.png"))
 w,h = desktop_orig.size
+serial=open(os.path.join(dir,"qemu-serial.log")).read()
 
 flat = os.environ.get("DESKTOP_FLAT") == "1"
 if not flat:
@@ -97,7 +102,8 @@ if not flat:
     if red>0:
         print("FAIL: desktop red config-error bar pixels=%d"%red); sys.exit(1)
 
-    # wallpaper centre 25%: desktop stddev >= 0.6 of the wallpaper file's own stddev, >=2000 red-glow pixels
+    # wallpaper centre 25% AND left third: compare desktop against the wallpaper file's
+    # own crop of the same relative area (so a covered centre cannot hide a correct wallpaper)
     cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
     rs=[];gs=[];bs=[]
     redglow=0
@@ -107,31 +113,54 @@ if not flat:
             rs.append(r);gs.append(g);bs.append(b)
             if r>60 and r>g+20 and r>b+15:
                 redglow+=1
-    rsd=stddev(rs); gsd=stddev(gs); bsd=stddev(bs)
-    # measure the wallpaper file's own stddev over the same relative centre 25% region
+    rsd=stddev(rs); rmean=sum(rs)/len(rs)
+    # left third region (away from centre)
+    lrs=[]
+    for y in range(h):
+        for x in range(0,w//3):
+            r,g,b=desktop_orig.getpixel((x,y))
+            lrs.append(r)
+    lsd=stddev(lrs); lmean=sum(lrs)/len(lrs)
+    # locate wallpaper file (try env, then common paths)
     wpath = os.environ.get("WALLPAPER_FILE", "")
-    fsd = 0.0
-    if wpath and os.path.exists(wpath):
-        wim = Image.open(wpath).convert("RGB")
+    candidates = [wpath,
+                  "/usr/share/wallpapers/somaro/somaro-dark-glass.png",
+                  os.path.join(os.getcwd(), "profile", "airootfs", "usr", "share", "wallpapers", "somaro", "somaro-dark-glass.png")]
+    # walk up to find profile/.../somaro-dark-glass.png
+    d = os.getcwd()
+    for _ in range(6):
+        candidates.append(os.path.join(d, "profile", "airootfs", "usr", "share", "wallpapers", "somaro", "somaro-dark-glass.png"))
+        d = os.path.dirname(d)
+    found = None
+    for c in candidates:
+        if c and os.path.exists(c):
+            found = c; break
+    fsd_c = 0.0; fsm_c = 0.0; fsd_l = 0.0; fsm_l = 0.0
+    if found:
+        wim = Image.open(found).convert("RGB")
         ww, wh = wim.size
+        # centre 25% of file
         wx0, wy0 = ww//4, wh//4
         wx1, wy1 = 3*ww//4, 3*wh//4
-        frs = []
-        for y in range(wy0, wy1):
-            for x in range(wx0, wx1):
-                r, g, b = wim.getpixel((x, y))
-                frs.append(r)
-        fsd = stddev(frs)
-    print("WALLPAPER FILE stddev=%.2f" % fsd)
-    print("WALLPAPER DESKTOP stddev=%.2f" % rsd)
-    if fsd > 0 and rsd < 0.6 * fsd:
-        print("FAIL: desktop wallpaper stddev=%.2f < 0.6 * file stddev=%.2f" % (rsd, fsd)); sys.exit(1)
+        frs = [wim.getpixel((x,y))[0] for y in range(wy0,wy1) for x in range(wx0,wx1)]
+        fsd_c = stddev(frs); fsm_c = sum(frs)/len(frs)
+        # left third of file
+        flrs = [wim.getpixel((x,y))[0] for y in range(wh) for x in range(0,ww//3)]
+        fsd_l = stddev(flrs); fsm_l = sum(flrs)/len(flrs)
+    print("WALLPAPER FILE (path=%s)" % (found or "NOT FOUND"))
+    print("WALLPAPER FILE centre stddev=%.2f mean=%.2f" % (fsd_c, fsm_c))
+    print("WALLPAPER DESKTOP centre stddev=%.2f mean=%.2f" % (rsd, rmean))
+    print("WALLPAPER FILE leftthird stddev=%.2f mean=%.2f" % (fsd_l, fsm_l))
+    print("WALLPAPER DESKTOP leftthird stddev=%.2f mean=%.2f" % (lsd, lmean))
+    centre_ok = (fsd_c > 0 and rsd >= 0.6 * fsd_c)
+    left_ok = (fsd_l > 0 and lsd >= 0.6 * fsd_l)
+    if not (centre_ok or left_ok):
+        print("FAIL: desktop wallpaper not painted (centre=%.2f vs file centre=%.2f; left=%.2f vs file left=%.2f)" % (rsd, fsd_c, lsd, fsd_l)); sys.exit(1)
     if redglow < 2000:
         print("FAIL: desktop wallpaper red glow pixels=%d (need >=2000)"%redglow); sys.exit(1)
 
     # wallpaper painter check: pass if wallpaper pixels pass AND
     # (hyprpaper_active mentions somaro-dark-glass.png OR (swaybg running AND wall log mentions somaro-dark-glass.png))
-    serial=open(os.path.join(dir,"qemu-serial.log")).read()
     has_ref = "somaro-dark-glass.png" in serial
     has_swaybg = "swaybg" in serial.lower()
     has_hyprpaper = "hyprpaper" in serial.lower()
@@ -187,7 +216,10 @@ if red_hdr_val < 3000:
 
 print("calamares_client: found")
 print("calamares_red_header: %d" % red_hdr_val)
-print("desktop: red_pixels=0 wallpaper_stddev=%.2f red_mean=%.1f"%(rsd,rmean))
+if flat:
+    print("desktop: red_pixels=0 wallpaper_stddev=FLAT")
+else:
+    print("desktop: red_pixels=0 wallpaper_stddev=%.2f red_mean=%.1f"%(rsd,rmean))
 print("sddm-login: diff_from_desktop=%d"%ds)
 print("ALL SCREENSHOT CHECKS PASSED")
 PY
