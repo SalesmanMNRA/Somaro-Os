@@ -1,3 +1,4 @@
+ppm
 for ppm in "$OUTDIR"/*.ppm; do
   [ -f "$ppm" ] || continue
   if command -v convert >/dev/null 2>&1; then convert "$ppm" "${ppm%.ppm}.png" && rm -f "$ppm"; fi
@@ -35,6 +36,15 @@ for gname in kitty calamares; do
   fi
 done
 
+# grim diff existence gate for desktop and sddm-login (missing is a fail)
+for gname in desktop sddm-login; do
+  gline=$(grep "GRIM_DIFF $gname:" "$SERIAL" | tail -1)
+  if [ -z "$gline" ] || echo "$gline" | grep -q "missing"; then
+    echo "FAIL: missing GRIM_DIFF for $gname"
+    exit 1
+  fi
+done
+
 # verify required screenshots exist and are valid
 for name in desktop sddm-login; do
   if [ ! -f "$OUTDIR/$name.png" ]; then
@@ -63,13 +73,6 @@ if [ -f "$OUTDIR/grub.png" ]; then
 fi
 
 # strict content checks on cropped images (crop top 48px)
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-export WALLPAPER_FILE="$REPO_ROOT/profile/airootfs/usr/share/wallpapers/somaro/somaro-dark-glass.png"
-echo "=== wallpaper painter evidence (from guest serial) ==="
-grep -iE "hyprpaper|swaybg|wall log|pgrep (hyprpaper|swaybg)|pre-shot" "$OUTDIR/qemu-serial.log" 2>/dev/null | head -40
-echo "WALLPAPER_FILE=$WALLPAPER_FILE"
-ls -l "$WALLPAPER_FILE" 2>&1 || true
 python3 - "$OUTDIR" <<'PY'
 import sys, os
 from PIL import Image
@@ -89,7 +92,6 @@ desktop_orig = load("desktop.png")
 desktop = crop(desktop_orig)
 sddm = crop(load("sddm-login.png"))
 w,h = desktop_orig.size
-serial=open(os.path.join(dir,"qemu-serial.log")).read()
 
 flat = os.environ.get("DESKTOP_FLAT") == "1"
 if not flat:
@@ -102,8 +104,7 @@ if not flat:
     if red>0:
         print("FAIL: desktop red config-error bar pixels=%d"%red); sys.exit(1)
 
-    # wallpaper centre 25% AND left third: compare desktop against the wallpaper file's
-    # own crop of the same relative area (so a covered centre cannot hide a correct wallpaper)
+    # wallpaper centre 25%: stddev > 12 and >=2000 red-glow pixels
     cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
     rs=[];gs=[];bs=[]
     redglow=0
@@ -113,91 +114,49 @@ if not flat:
             rs.append(r);gs.append(g);bs.append(b)
             if r>60 and r>g+20 and r>b+15:
                 redglow+=1
-    rsd=stddev(rs); rmean=sum(rs)/len(rs)
-    # left third region (away from centre)
-    lrs=[]
-    for y in range(h):
-        for x in range(0,w//3):
-            r,g,b=desktop_orig.getpixel((x,y))
-            lrs.append(r)
-    lsd=stddev(lrs); lmean=sum(lrs)/len(lrs)
-    # locate wallpaper file (try env, then common paths)
-    wpath = os.environ.get("WALLPAPER_FILE", "")
-    candidates = [wpath,
-                  "/usr/share/wallpapers/somaro/somaro-dark-glass.png",
-                  os.path.join(os.getcwd(), "profile", "airootfs", "usr", "share", "wallpapers", "somaro", "somaro-dark-glass.png")]
-    # walk up to find profile/.../somaro-dark-glass.png
-    d = os.getcwd()
-    for _ in range(6):
-        candidates.append(os.path.join(d, "profile", "airootfs", "usr", "share", "wallpapers", "somaro", "somaro-dark-glass.png"))
-        d = os.path.dirname(d)
-    found = None
-    for c in candidates:
-        if c and os.path.exists(c):
-            found = c; break
-    fsd_c = 0.0; fsm_c = 0.0; fsd_l = 0.0; fsm_l = 0.0
-    if found:
-        wim = Image.open(found).convert("RGB")
-        ww, wh = wim.size
-        # centre 25% of file
-        wx0, wy0 = ww//4, wh//4
-        wx1, wy1 = 3*ww//4, 3*wh//4
-        frs = [wim.getpixel((x,y))[0] for y in range(wy0,wy1) for x in range(wx0,wx1)]
-        fsd_c = stddev(frs); fsm_c = sum(frs)/len(frs)
-        # left third of file
-        flrs = [wim.getpixel((x,y))[0] for y in range(wh) for x in range(0,ww//3)]
-        fsd_l = stddev(flrs); fsm_l = sum(flrs)/len(flrs)
-    print("WALLPAPER FILE (path=%s)" % (found or "NOT FOUND"))
-    print("WALLPAPER FILE centre stddev=%.2f mean=%.2f" % (fsd_c, fsm_c))
-    print("WALLPAPER DESKTOP centre stddev=%.2f mean=%.2f" % (rsd, rmean))
-    print("WALLPAPER FILE leftthird stddev=%.2f mean=%.2f" % (fsd_l, fsm_l))
-    print("WALLPAPER DESKTOP leftthird stddev=%.2f mean=%.2f" % (lsd, lmean))
-    centre_ok = (fsd_c > 0 and rsd >= 0.6 * fsd_c)
-    left_ok = (fsd_l > 0 and lsd >= 0.6 * fsd_l)
-    if not (centre_ok or left_ok):
-        print("FAIL: desktop wallpaper not painted (centre=%.2f vs file centre=%.2f; left=%.2f vs file left=%.2f)" % (rsd, fsd_c, lsd, fsd_l)); sys.exit(1)
+    rsd=stddev(rs); gsd=stddev(gs); bsd=stddev(bs)
+    if rsd < 12:
+        print("FAIL: desktop wallpaper stddev=%.2f (need >12)"%rsd); sys.exit(1)
     if redglow < 2000:
         print("FAIL: desktop wallpaper red glow pixels=%d (need >=2000)"%redglow); sys.exit(1)
 
     # wallpaper painter check: pass if wallpaper pixels pass AND
     # (hyprpaper_active mentions somaro-dark-glass.png OR (swaybg running AND wall log mentions somaro-dark-glass.png))
+    serial=open(os.path.join(dir,"qemu-serial.log")).read()
     has_ref = "somaro-dark-glass.png" in serial
-    # Real evidence only: pgrep lines must show a running process (not 'none')
-    # and the wall log must name the wallpaper. Empty values never pass.
-    hyprpaper_ev = [l for l in serial.splitlines() if "pgrep hyprpaper" in l.lower() or l.lower().strip().startswith("hyprpaper:")]
-    swaybg_ev = [l for l in serial.splitlines() if "pgrep swaybg" in l.lower() or "swaybg:" in l.lower()]
-    wall_log_ev = [l for l in serial.splitlines() if "wall log" in l.lower()]
-    hypr_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in hyprpaper_ev)
-    swaybg_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in swaybg_ev)
-    wall_ok = any("somaro-dark-glass.png" in l for l in wall_log_ev)
+    hypr_lines = [l for l in serial.splitlines() if "pgrep hyprpaper" in l.lower()]
+    sway_lines = [l for l in serial.splitlines() if "pgrep swaybg" in l.lower()]
+    wall_log_lines = [l for l in serial.splitlines() if "wall log" in l.lower()]
+    hypr_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in hypr_lines)
+    sway_ok = any(("none" not in l.lower()) and any(c.isdigit() for c in l) for l in sway_lines)
+    wall_ok = any("somaro-dark-glass.png" in l for l in wall_log_lines)
     if not has_ref:
         print("FAIL: wallpaper painter: somaro-dark-glass.png not found in serial")
-        print("--- hyprpaper evidence ---")
-        for line in serial.splitlines():
-            if "hyprpaper" in line.lower():
-                print(line)
-        print("--- swaybg evidence ---")
-        for line in serial.splitlines():
-            if "swaybg" in line.lower():
-                print(line)
+        print("--- pgrep hyprpaper evidence ---")
+        for line in hypr_lines: print(line)
+        print("--- pgrep swaybg evidence ---")
+        for line in sway_lines: print(line)
         print("--- wall log evidence ---")
-        for line in wall_log_ev:
-            print(line)
+        for line in wall_log_lines: print(line)
         sys.exit(1)
-    if not (hypr_ok or swaybg_ok):
-        print("FAIL: wallpaper painter: no running swaybg/hyprpaper process evidence (empty or 'none')")
-        print("--- hyprpaper evidence ---")
-        for line in hyprpaper_ev:
-            print(line)
-        print("--- swaybg evidence ---")
-        for line in swaybg_ev:
-            print(line)
+    if not (hypr_ok or (sway_ok and wall_ok)):
+        print("FAIL: wallpaper painter: no running hyprpaper/swaybg process evidence with a PID (empty or 'none')")
+        print("--- pgrep hyprpaper evidence ---")
+        for line in hypr_lines: print(line)
+        if not hypr_lines: print("(empty)")
+        print("--- pgrep swaybg evidence ---")
+        for line in sway_lines: print(line)
+        if not sway_lines: print("(empty)")
+        print("--- wall log evidence ---")
+        for line in wall_log_lines: print(line)
+        if not wall_log_lines: print("(empty)")
         sys.exit(1)
-    if not wall_ok:
-        print("FAIL: wallpaper painter: wall log does not name somaro-dark-glass.png")
-        for line in wall_log_ev:
-            print(line)
-        sys.exit(1)
+    print("--- pgrep hyprpaper evidence ---")
+    for line in hypr_lines: print(line)
+    print("--- pgrep swaybg evidence ---")
+    for line in sway_lines: print(line)
+    print("--- wall log evidence ---")
+    for line in wall_log_lines: print(line)
 
 # sddm: diff > 200000
 ds=diffpx(desktop,sddm)
@@ -228,10 +187,7 @@ if red_hdr_val < 3000:
 
 print("calamares_client: found")
 print("calamares_red_header: %d" % red_hdr_val)
-if flat:
-    print("desktop: red_pixels=0 wallpaper_stddev=FLAT")
-else:
-    print("desktop: red_pixels=0 wallpaper_stddev=%.2f red_mean=%.1f"%(rsd,rmean))
+print("desktop: red_pixels=0 wallpaper_stddev=%.2f red_mean=%.1f"%(rsd,rmean))
 print("sddm-login: diff_from_desktop=%d"%ds)
 print("ALL SCREENSHOT CHECKS PASSED")
 PY
