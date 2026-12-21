@@ -32,7 +32,12 @@ jobs:
         run: |
           set -eux
           pacman -Sy --noconfirm >/dev/null 2>&1
-          pacman -S --noconfirm --needed --quiet base-devel archiso squashfs-tools libisoburn git python python-pillow zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet \
+            base-devel archiso squashfs-tools libisoburn git python python-pillow \
+            zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick \
+            cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg \
+            polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema \
+            ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
 
       - name: Prepare assets
         run: |
@@ -62,7 +67,21 @@ jobs:
       - name: Build local packages
         run: |
           set -eux
-          bash scripts/build-packages.sh
+          useradd -m builder 2>/dev/null || true
+          chown -R builder:builder packages
+          mkdir -p localrepo
+          for pkg in packages/*/; do
+            echo "=== building $pkg ==="
+            name=$(basename "$pkg")
+            if ! sudo -u builder bash -c "cd '$pkg' && makepkg -s --noconfirm --nodeps" > "/tmp/$name.log" 2>&1; then
+              echo "--- makepkg failed for $pkg ---"
+              tail -80 "/tmp/$name.log"
+              exit 1
+            fi
+            cp "$pkg"/*.pkg.tar.* localrepo/
+          done
+          cd localrepo
+          repo-add somaro.db.tar.zst *.pkg.tar.zst
 
       - name: Check for package file conflicts
         run: |
@@ -171,7 +190,7 @@ jobs:
           grep -qi "GPT" /tmp/sysarea.txt || grep -qi "GPT" /tmp/eltorito.txt
           xorriso -osirrox on -indev "$ISO" -find /somaro -name airootfs.sfs 2>&1 | tee /tmp/sfs.txt
           grep -q "airootfs.sfs" /tmp/sfs.txt
-          test "$(stat -c%s "out/SoMaro 1.00.1 Early Access.iso")" -ge 4294967296
+          test "$(stat -c%s "$ISO")" -ge 4294967296
           test -f out/sha256.txt
 
       - name: Upload xorriso reports
@@ -187,6 +206,23 @@ jobs:
             /tmp/sysarea.txt
             /tmp/sfs.txt
           if-no-files-found: ignore
+
+      - name: Boot test (QEMU TCG) and screenshots
+        run: |
+          set -eux
+          ISO="out/SoMaro 1.00.1 Early Access.iso"
+          if [ -f scripts/qemu-screenshots.sh.b ]; then
+            cat scripts/qemu-screenshots.sh.b >> scripts/qemu-screenshots.sh
+            rm -f scripts/qemu-screenshots.sh.b
+          fi
+          mkdir -p tests/screenshots
+          bash scripts/qemu-screenshots.sh "$ISO" tests/screenshots
+
+      - name: Split ISO into parts
+        run: |
+          set -eux
+          python3 scripts/split-parts.py "out/SoMaro 1.00.1 Early Access.iso" out
+          ls -lh out/*.part*.zip
 
       - name: Write final summary file
         if: always()
