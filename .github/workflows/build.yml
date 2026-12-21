@@ -32,7 +32,7 @@ jobs:
         run: |
           set -eux
           pacman -Sy --noconfirm >/dev/null 2>&1
-          pacman -S --noconfirm --needed --quiet base-devel archiso squashfs-tools libisoburn git python python-pillow lua zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet base-devel archiso squashfs-tools libisoburn git python python-pillow zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema ttf-montserrat ttf-jetbrains-mono ttf-dejavu lua >/dev/null 2>&1
 
       - name: Prepare assets
         run: |
@@ -51,6 +51,26 @@ jobs:
               cp -f profile/airootfs/etc/calamares/branding/somaro/logo.png "$d/logo.png"
             done
           fi
+
+      - name: Check Lua syntax (source tree)
+        run: |
+          set -eux
+          if ! command -v luac >/dev/null 2>&1; then
+            echo "FAIL: luac not found"
+            exit 1
+          fi
+          luac -v
+          n=0
+          while IFS= read -r -d '' f; do
+            echo "checking $f"
+            n=$((n+1))
+          done < <(find profile/airootfs -type f -name '*.lua' -print0)
+          find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac -p
+          if [ "$n" -eq 0 ]; then
+            echo "FAIL: no .lua files found, the check would be vacuous"
+            exit 1
+          fi
+          echo "LUA CHECK OK: $n files"
 
       - name: Check migrate app syntax
         run: |
@@ -77,6 +97,28 @@ jobs:
           done
           cd localrepo
           repo-add somaro.db.tar.zst *.pkg.tar.zst
+
+      - name: Verify packaged hyprland.lua matches checked source
+        run: |
+          set -eux
+          rm -rf /tmp/pkgcfg
+          mkdir -p /tmp/pkgcfg
+          bsdtar -xf localrepo/somaro-config-*.pkg.tar.zst -C /tmp/pkgcfg
+          test -f /tmp/pkgcfg/etc/skel/.config/hypr/hyprland.lua
+          luac -p /tmp/pkgcfg/etc/skel/.config/hypr/hyprland.lua
+          src=profile/airootfs/etc/skel/.config/hypr/hyprland.lua
+          pkg=/tmp/pkgcfg/etc/skel/.config/hypr/hyprland.lua
+          echo "source:  $(ls -l "$src")"
+          echo "packaged: $(ls -l "$pkg")"
+          src_sha=$(sha256sum "$src" | awk '{print $1}')
+          pkg_sha=$(sha256sum "$pkg" | awk '{print $1}')
+          echo "source sha256:  $src_sha"
+          echo "packaged sha256: $pkg_sha"
+          if [ "$src_sha" != "$pkg_sha" ]; then
+            echo "FAIL: packaged hyprland.lua differs from checked source"
+            exit 1
+          fi
+          echo "PACKAGED LUA CHECK OK: 1 file"
 
       - name: Check for package file conflicts
         run: |
@@ -105,22 +147,6 @@ jobs:
           rm -f profile/airootfs/usr/local/bin/somaro-*
           test -s profile/airootfs/etc/machine-id
           chmod 0444 profile/airootfs/etc/machine-id
-
-      - name: Check Lua syntax
-        run: |
-          set -eux
-          if ! command -v luac >/dev/null 2>&1; then
-            echo "FAIL: luac not found"
-            exit 1
-          fi
-          luac -v
-          n=0
-          while IFS= read -r -d '' f; do
-            echo "checking $f"
-            n=$((n+1))
-          done < <(find profile/airootfs -type f -name '*.lua' -print0)
-          find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac -p
-          echo "LUA CHECK OK: $n files"
 
       - name: Build ISO
         run: |
@@ -218,6 +244,8 @@ jobs:
           ISO="out/SoMaro 1.00.1 Early Access.iso"
           mkdir -p tests/screenshots
           {
+            echo "ISO size: $(stat -c%s "$ISO") bytes"
+            echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
             echo "ISO size: $(stat -c%s "$ISO") bytes"
             echo "ISO sha256: $(sha256sum "$ISO" | awk '{print $1}')"
             echo "Run number: ${GITHUB_RUN_NUMBER}"
