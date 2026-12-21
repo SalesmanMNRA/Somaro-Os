@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Boot-test entry point. The full script is stored gzipped beside this file so a
-# bad hand-written paste can never corrupt it. This stub unpacks it, checks its
-# sha256, and then runs it.
+# boot-test stub: unpack the gzip next to this file, check it, then run it.
 set -eu
-D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-T="$D/qemu-run.sh"
-gunzip -c "$D/qemu-screenshots.sh.gz" > "$T"
-S="$(sha256sum "$T" | awk '{print $1}')"
-if [ "$S" != "627831e254906202a4a9e9ab5b3bec7a6efe8056b6b98fb0169d823f3e631efa" ]; then
-  echo "FAIL: boot-test script sha256=$S"
+d="$(cd "$(dirname "$0")" && pwd)"
+gz="$d/qemu-screenshots.sh.gz"
+out="$d/qemu-run.sh"
+[ -f "$gz" ] || { echo "missing $gz"; exit 1; }
+gunzip -c "$gz" > "$out"
+got="$(sha256sum "$out" | cut -d' ' -f1)"
+want="bced75566f16d0b7af25b1ad1ac550a23d05a2cde594b02246f52de843226b1d"
+if [ "$got" != "$want" ]; then
+  echo "boot script sha256 mismatch: got $got want $want"
   exit 1
 fi
-echo "SCRIPT DECODE OK: $(wc -l < "$T") lines sha256=$S"
-exec bash "$T" "$@"
+chmod +x "$out"
+exec bash "$out" "$@"
