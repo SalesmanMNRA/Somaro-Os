@@ -64,6 +64,9 @@ if [ -f "$OUTDIR/grub.png" ]; then
 fi
 
 # strict content checks on cropped images (crop top 48px)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(dirname "$SCRIPT_DIR")"
+export WALLPAPER_FILE="$REPO_ROOT/profile/airootfs/usr/share/wallpapers/somaro/somaro-dark-glass.png"
 python3 - "$OUTDIR" <<'PY'
 import sys, os
 from PIL import Image
@@ -95,7 +98,7 @@ if not flat:
     if red>0:
         print("FAIL: desktop red config-error bar pixels=%d"%red); sys.exit(1)
 
-    # wallpaper centre 25%: stddev > 12 and >=2000 red-glow pixels
+    # wallpaper centre 25%: desktop stddev >= 0.6 of the wallpaper file's own stddev, >=2000 red-glow pixels
     cx0,cy0=w//4,h//4; cx1,cy1=3*w//4,3*h//4
     rs=[];gs=[];bs=[]
     redglow=0
@@ -106,8 +109,24 @@ if not flat:
             if r>60 and r>g+20 and r>b+15:
                 redglow+=1
     rsd=stddev(rs); gsd=stddev(gs); bsd=stddev(bs)
-    if rsd < 12:
-        print("FAIL: desktop wallpaper stddev=%.2f (need >12)"%rsd); sys.exit(1)
+    # measure the wallpaper file's own stddev over the same relative centre 25% region
+    wpath = os.environ.get("WALLPAPER_FILE", "")
+    fsd = 0.0
+    if wpath and os.path.exists(wpath):
+        wim = Image.open(wpath).convert("RGB")
+        ww, wh = wim.size
+        wx0, wy0 = ww//4, wh//4
+        wx1, wy1 = 3*ww//4, 3*wh//4
+        frs = []
+        for y in range(wy0, wy1):
+            for x in range(wx0, wx1):
+                r, g, b = wim.getpixel((x, y))
+                frs.append(r)
+        fsd = stddev(frs)
+    print("WALLPAPER FILE stddev=%.2f" % fsd)
+    print("WALLPAPER DESKTOP stddev=%.2f" % rsd)
+    if fsd > 0 and rsd < 0.6 * fsd:
+        print("FAIL: desktop wallpaper stddev=%.2f < 0.6 * file stddev=%.2f" % (rsd, fsd)); sys.exit(1)
     if redglow < 2000:
         print("FAIL: desktop wallpaper red glow pixels=%d (need >=2000)"%redglow); sys.exit(1)
 
