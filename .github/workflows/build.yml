@@ -32,7 +32,7 @@ jobs:
         run: |
           set -eux
           pacman -Sy --noconfirm >/dev/null 2>&1
-          pacman -S --noconfirm --needed --quiet base-devel archiso squashfs-tools libisoburn git python python-pillow zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
+          pacman -S --noconfirm --needed --quiet base-devel archiso squashfs-tools libisoburn git python python-pillow lua zstd zip curl jq pacman-contrib grub sudo qemu-system-x86 xorriso socat imagemagick cmake ninja extra-cmake-modules qt6-tools qt6-translations qt6-base qt6-declarative qt6-svg polkit-qt6 pybind11 libglvnd kcoreaddons kpmcore libpwquality yaml-cpp python-yaml python-jsonschema ttf-montserrat ttf-jetbrains-mono ttf-dejavu >/dev/null 2>&1
 
       - name: Prepare assets
         run: |
@@ -109,8 +109,15 @@ jobs:
       - name: Check Lua syntax
         run: |
           set -eux
-          pacman -S --noconfirm --needed lua >/dev/null 2>&1
-          find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -n1 luac -p
+          if ! command -v luac >/dev/null 2>&1; then
+            echo "FAIL: luac not found"
+            exit 1
+          fi
+          luac -v
+          find profile/airootfs -type f -name '*.lua' -print0 | while IFS= read -r -d '' f; do echo "checking $f"; done
+          n=$(find profile/airootfs -type f -name '*.lua' | wc -l)
+          find profile/airootfs -type f -name '*.lua' -print0 | xargs -0 -r -n1 luac -p
+          echo "LUA CHECK OK: $n files"
 
       - name: Build ISO
         run: |
